@@ -51,6 +51,18 @@
       },
       "keepAlive": true
     },
+    "panels": [
+      {
+        "slot": "settings",
+        "title": "Brew Sync",
+        "titles": {
+          "zh": "Brew 同步",
+          "zh-TW": "Brew 同步",
+          "ja": "Brew 同期"
+        },
+        "file": "page/panel.html"
+      }
+    ],
     "options": {
       "port": 3488,
       "manifest": {

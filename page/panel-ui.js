@@ -1,0 +1,310 @@
+// Compact Brew Sync panel for Magpie's Settings -> Plugins slot (magpie.panels).
+// Auto-sizes itself via postMessage({ magpie: 1, method: "size", params: { height } }).
+
+(() => {
+  const $ = (id) => document.getElementById(id)
+  const inIframe = window.parent && window.parent !== window
+  let msgSeq = 1
+  const pending = new Map()
+  let bridgeConnected = false
+
+  const state = {
+    lang: navigator.language || "en",
+    options: null,
+    inventory: null,
+    diff: null,
+    activeJobId: null,
+    es: null,
+    toastTimer: null,
+  }
+
+  function postSize() {
+    if (!inIframe) return
+    const h = Math.ceil(document.getElementById("panelRoot")?.scrollHeight || document.body.scrollHeight || 120)
+    window.parent.postMessage({ magpie: 1, method: "size", params: { height: h + 4 } }, "*")
+  }
+
+  function applyTheme(t) {
+    if (!t || typeof t !== "object") return
+    const root = document.documentElement
+    if (t.dark !== undefined) root.dataset.theme = t.dark ? "dark" : "light"
+    root.classList.toggle("wall", Boolean(t.wall))
+    if (t.tokens && typeof t.tokens === "object") {
+      for (const [k, v] of Object.entries(t.tokens)) {
+        if (v) root.style.setProperty(`--magpie-${k}`, v)
+      }
+    }
+    if (t.lang) state.lang = t.lang
+    render()
+  }
+
+  if (inIframe) {
+    window.addEventListener("message", (ev) => {
+      const m = ev.data
+      if (!m || typeof m !== "object" || m.magpie !== 1) return
+      if (m.event === "theme") {
+        applyTheme(m.data)
+        return
+      }
+      if (m.id && pending.has(m.id)) {
+        const { resolve, reject } = pending.get(m.id)
+        pending.delete(m.id)
+        if (m.error) reject(new Error(m.error))
+        else resolve(m.result)
+      }
+    })
+  }
+
+  function callParent(method, params) {
+    if (!inIframe) return Promise.reject(new Error("standalone"))
+    return new Promise((resolve, reject) => {
+      const id = `brew-panel-${msgSeq++}`
+      const timer = setTimeout(() => {
+        pending.delete(id)
+        reject(new Error(`Bridge timeout: ${method}`))
+      }, 5000)
+      pending.set(id, {
+        resolve: (v) => { clearTimeout(timer); resolve(v) },
+        reject: (e) => { clearTimeout(timer); reject(e) },
+      })
+      window.parent.postMessage({ magpie: 1, id, method, params }, "*")
+    })
+  }
+
+  async function api(path, { method = "GET", body = null, retries = 5 } = {}) {
+    let lastErr
+    for (let i = 0; i <= retries; i++) {
+      try {
+        const res = await fetch(path, {
+          method,
+          headers: body !== null ? { "Content-Type": "application/json" } : undefined,
+          body: body !== null ? JSON.stringify(body) : undefined,
+        })
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`)
+        return data
+      } catch (err) {
+        lastErr = err
+        const transient = err instanceof TypeError || /Failed to fetch|Load failed|NetworkError|502|503/i.test(String(err.message))
+        if (!transient || i === retries) break
+        await new Promise((r) => setTimeout(r, 300 * (i + 1)))
+      }
+    }
+    throw lastErr
+  }
+
+  const I18N = {
+    en: {
+      title: "Brew Sync",
+      refresh: "Refresh",
+      pull: (n) => `Install Missing (${n})`,
+      push: "Merge → Manifest",
+      upgrade: (n) => `Upgrade (${n})`,
+      cancel: "Cancel",
+      inSync: "In Sync",
+      needsSync: (m, e) => `${m} missing · ${e} local-only`,
+      formulae: "Formulae",
+      casks: "Casks",
+      taps: "Taps",
+      outdated: "Outdated",
+      saved: "Saved to Magpie Sync manifest.",
+      noBrew: "Homebrew not found on this machine.",
+      hint: "Open Brew Sync in the sidebar for full package management & Brewfile.",
+    },
+    zh: {
+      title: "Brew 同步",
+      refresh: "刷新",
+      pull: (n) => `安装缺失 (${n})`,
+      push: "合并 → 清单",
+      upgrade: (n) => `更新 (${n})`,
+      cancel: "取消",
+      inSync: "已同步",
+      needsSync: (m, e) => `缺失 ${m} · 仅本机 ${e}`,
+      formulae: "Formulae",
+      casks: "Casks",
+      taps: "Taps",
+      outdated: "可更新",
+      saved: "已保存到 Magpie 同步清单。",
+      noBrew: "当前电脑未检测到 Homebrew。",
+      hint: "完整管理、搜索与 Brewfile 请打开左侧边栏「Brew 同步」页面。",
+    },
+  }
+
+  const L = () => (String(state.lang || "").toLowerCase().startsWith("zh") ? I18N.zh : I18N.en)
+
+  function showErr(msg) {
+    const el = $("pError")
+    el.hidden = !msg
+    el.textContent = msg || ""
+    postSize()
+  }
+
+  function showToast(msg) {
+    const el = $("pToast")
+    clearTimeout(state.toastTimer)
+    el.hidden = false
+    el.textContent = msg
+    postSize()
+    state.toastTimer = setTimeout(() => { el.hidden = true; postSize() }, 3000)
+  }
+
+  function render() {
+    const t = L()
+    $("pTitle").textContent = t.title
+    $("pRefresh").textContent = t.refresh
+    $("pJobCancel").textContent = t.cancel
+
+    const inv = state.inventory
+    const diff = state.diff
+    if (!inv || !diff) return
+
+    const env = inv.env || {}
+    $("pHost").textContent = env.installed ? `${env.hostname} · Homebrew ${env.version || ""}` : (env.hostname || "macOS")
+    $("pMeta").textContent = env.installed ? t.hint : t.noBrew
+
+    const badge = $("pSyncBadge")
+    const s = diff.summary
+    badge.className = "pill " + (s.inSync ? "ok" : "warn")
+    badge.textContent = s.inSync ? t.inSync : t.needsSync(s.missingCount, s.extraCount)
+
+    const pullBtn = $("pPull")
+    pullBtn.hidden = !env.installed || s.missingCount === 0
+    if (!pullBtn.hidden) pullBtn.textContent = t.pull(s.missingCount)
+
+    const pushBtn = $("pPush")
+    const manifestEmpty = (state.options?.manifest?.taps?.length || 0)
+      + (state.options?.manifest?.formulae?.length || 0)
+      + (state.options?.manifest?.casks?.length || 0) === 0
+    pushBtn.hidden = !env.installed || (!manifestEmpty && s.extraCount === 0)
+    if (!pushBtn.hidden) pushBtn.textContent = t.push
+
+    const upBtn = $("pUpgrade")
+    const outdated = inv.summary?.outdated || 0
+    upBtn.hidden = !env.installed || outdated === 0
+    if (!upBtn.hidden) upBtn.textContent = t.upgrade(outdated)
+
+    const stats = [
+      [t.formulae, `${inv.summary?.leaves ?? 0} / ${inv.summary?.formulae ?? 0}`],
+      [t.casks, String(inv.summary?.casks ?? 0)],
+      [t.taps, String(inv.summary?.taps ?? 0)],
+      [t.outdated, String(outdated)],
+    ]
+    $("pStats").replaceChildren(...stats.map(([k, v]) => {
+      const box = document.createElement("div")
+      box.className = "panel-stat"
+      box.innerHTML = `<span class="k"></span><strong class="v"></strong>`
+      box.querySelector(".k").textContent = k
+      box.querySelector(".v").textContent = v
+      return box
+    }))
+    postSize()
+  }
+
+  async function load(refresh = false) {
+    showErr("")
+    try {
+      const opts = bridgeConnected ? ((await callParent("options.get").catch(() => ({}))) || {}) : {}
+      const data = await api("./api/diff", { method: "POST", body: { options: opts, refresh } })
+      state.inventory = data.inventory
+      state.diff = data.diff
+      state.options = data.options
+      render()
+    } catch (err) {
+      showErr(String(err?.message || err))
+    }
+  }
+
+  function watchJob(job) {
+    if (state.es) { state.es.close(); state.es = null }
+    state.activeJobId = job.id
+    $("pJob").hidden = false
+    $("pJobLog").textContent = ""
+    const updateHead = (j) => {
+      $("pJobText").textContent = j.currentStep ? `${j.title} · ${j.currentStep}` : j.title
+      const running = j.status === "queued" || j.status === "running"
+      $("pJobDot").className = "dot" + (j.status === "succeeded" ? " ok" : j.status === "failed" || j.status === "cancelled" ? " err" : "")
+      $("pJobCancel").hidden = !running
+      postSize()
+    }
+    updateHead(job)
+
+    const es = new EventSource(`./api/jobs/${job.id}/stream`)
+    state.es = es
+    const addLine = (e) => {
+      const pre = $("pJobLog")
+      pre.textContent += `${e.line}\n`
+      pre.scrollTop = pre.scrollHeight
+      postSize()
+    }
+    es.addEventListener("init", (ev) => {
+      const j = JSON.parse(ev.data)
+      $("pJobLog").textContent = ""
+      for (const e of j.logs || []) addLine(e)
+      updateHead(j)
+    })
+    es.addEventListener("status", (ev) => updateHead(JSON.parse(ev.data)))
+    es.addEventListener("log", (ev) => addLine(JSON.parse(ev.data)))
+    es.addEventListener("done", (ev) => {
+      updateHead(JSON.parse(ev.data))
+      es.close()
+      state.es = null
+      load(true)
+    })
+    es.onerror = () => { es.close(); state.es = null }
+  }
+
+  $("pRefresh").onclick = () => load(true)
+  $("pPull").onclick = async () => {
+    const d = state.diff
+    if (!d) return
+    try {
+      const { job } = await api("./api/sync/apply", {
+        method: "POST",
+        body: { taps: d.taps.missing, formulae: d.formulae.missing, casks: d.casks.missing },
+      })
+      watchJob(job)
+    } catch (err) {
+      showErr(String(err?.message || err))
+    }
+  }
+  $("pPush").onclick = async () => {
+    try {
+      const { manifest } = await api("./api/manifest/build", {
+        method: "POST",
+        body: { options: state.options, mode: "merge" },
+      })
+      const next = { ...state.options, manifest }
+      if (bridgeConnected) await callParent("options.set", { options: next })
+      showToast(L().saved)
+      await load(false)
+    } catch (err) {
+      showErr(String(err?.message || err))
+    }
+  }
+  $("pUpgrade").onclick = async () => {
+    try {
+      const { job } = await api("./api/upgrade", { method: "POST", body: { all: true } })
+      watchJob(job)
+    } catch (err) {
+      showErr(String(err?.message || err))
+    }
+  }
+  $("pJobCancel").onclick = () => {
+    if (state.activeJobId) api(`./api/jobs/${state.activeJobId}/cancel`, { method: "POST" }).catch(() => {})
+  }
+
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(postSize).observe($("panelRoot"))
+  }
+
+  ;(async () => {
+    if (inIframe) {
+      try {
+        const info = await callParent("hello")
+        bridgeConnected = true
+        applyTheme(info)
+      } catch {}
+    }
+    await load(false)
+  })()
+})()

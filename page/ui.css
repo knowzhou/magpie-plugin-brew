@@ -231,3 +231,38 @@ h3 { font-size: 13px; font-weight: 600; margin: 0; }
 .log-cmd { color: var(--accent); font-weight: 600; }
 .log-err { color: var(--red); }
 .log-sys { color: var(--green); }
+
+/* Compact panel mode (magpie.panels -> settings slot) */
+body.panel-mode { background: transparent; }
+.panel-wrap {
+  padding: 12px 14px; background: var(--card); border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.panel-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; flex-wrap: wrap;
+}
+.panel-stats {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px; margin-top: 10px;
+}
+@media (max-width: 520px) { .panel-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.panel-stat {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 7px 10px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line);
+}
+.panel-stat .k { font-size: 11px; color: var(--muted); }
+.panel-stat .v { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.panel-job {
+  margin-top: 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); overflow: hidden;
+}
+.panel-job-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); font-size: 12px;
+}
+.panel-job-log {
+  margin: 0; padding: 8px 10px; max-height: 120px; overflow: auto;
+  font-family: var(--code); font-size: 11px; line-height: 1.45;
+  color: var(--fg-2); white-space: pre-wrap; word-break: break-word;
+}

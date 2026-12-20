@@ -22,6 +22,13 @@ test("package.json matches Magpie page + service plugin contract", async () => {
   const html = await readFile(path.join(ROOT, pkg.magpie.page.file), "utf8")
   assert.match(html, /_magpie\/bridge\.js/)
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/i)
+
+  // Ensure settings panel is declared and its HTML has no inline scripts
+  assert.ok(Array.isArray(pkg.magpie?.panels) && pkg.magpie.panels.length === 1)
+  assert.equal(pkg.magpie.panels[0].slot, "settings")
+  const panelHtml = await readFile(path.join(ROOT, pkg.magpie.panels[0].file), "utf8")
+  assert.match(panelHtml, /_magpie\/bridge\.js/)
+  assert.doesNotMatch(panelHtml, /<script(?![^>]*\bsrc=)[^>]*>/i)
 })
 
 test("index.mjs exports exactly one plugin factory and registers valid MCP tools", async (t) => {

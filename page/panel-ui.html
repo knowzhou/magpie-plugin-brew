@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brew Sync</title>
+<link rel="stylesheet" href="ui.css">
+<script src="panel-ui.js" defer></script>
+</head>
+<body class="panel-mode">
+<div class="panel-wrap" id="panelRoot">
+  <div class="panel-head">
+    <div class="title-row">
+      <strong id="pTitle">Brew Sync</strong>
+      <span class="pill" id="pHost">macOS</span>
+      <span class="pill" id="pSyncBadge">…</span>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn small" id="pRefresh">Refresh</button>
+      <button type="button" class="btn small primary" id="pPull" hidden></button>
+      <button type="button" class="btn small" id="pPush" hidden></button>
+      <button type="button" class="btn small" id="pUpgrade" hidden></button>
+    </div>
+  </div>
+
+  <p class="muted" id="pMeta"></p>
+  <div class="banner error" id="pError" hidden></div>
+  <div class="banner ok" id="pToast" hidden></div>
+
+  <div class="panel-stats" id="pStats"></div>
+
+  <div class="panel-job" id="pJob" hidden>
+    <div class="panel-job-head">
+      <div class="job-title-wrap">
+        <span class="dot" id="pJobDot"></span>
+        <span id="pJobText"></span>
+      </div>
+      <button type="button" class="btn small danger" id="pJobCancel" hidden>Cancel</button>
+    </div>
+    <pre class="panel-job-log" id="pJobLog"></pre>
+  </div>
+</div>
+</body>
+</html>

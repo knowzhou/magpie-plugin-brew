@@ -94,10 +94,14 @@ test("HTTP service serves UI with macOS Wails frame-ancestors CSP and JSON/SSE e
     jobs,
   })
 
-  // 1. UI HTML has CSP frame-ancestors * wails:
+  // 1. UI HTML and compact Panel HTML both have CSP frame-ancestors * wails:
   const uiRes = await invoke(handler, { method: "GET", url: "/" })
   assert.equal(uiRes.status, 200)
   assert.match(uiRes.headers["content-security-policy"] || "", /frame-ancestors \* wails:/)
+
+  const panelRes = await invoke(handler, { method: "GET", url: "/panel.html" })
+  assert.equal(panelRes.status, 200)
+  assert.match(panelRes.headers["content-security-policy"] || "", /frame-ancestors \* wails:/)
 
   // 2. DNS rebinding protection rejects non-loopback Host
   const badHost = await invoke(handler, { method: "GET", url: "/api/health", headers: { host: "evil.example.com" } })
