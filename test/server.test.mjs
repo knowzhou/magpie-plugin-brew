@@ -103,10 +103,27 @@ test("HTTP service serves UI with macOS Wails frame-ancestors CSP and JSON/SSE e
   const badHost = await invoke(handler, { method: "GET", url: "/api/health", headers: { host: "evil.example.com" } })
   assert.equal(badHost.status, 403)
 
-  // 3. Diff API
+  // 2b. Sandboxed iframe CORS preflight (Origin: null) is allowed; external origins are rejected
+  const preflight = await invoke(handler, {
+    method: "OPTIONS",
+    url: "/api/diff",
+    headers: { host: "127.0.0.1:3488", origin: "null" },
+  })
+  assert.equal(preflight.status, 204)
+  assert.equal(preflight.headers["access-control-allow-origin"], "*")
+
+  const evilPreflight = await invoke(handler, {
+    method: "OPTIONS",
+    url: "/api/diff",
+    headers: { host: "127.0.0.1:3488", origin: "https://evil.example.com" },
+  })
+  assert.equal(evilPreflight.status, 403)
+
+  // 3. Diff API (with Origin: null as sent by WebKit inside sandbox="allow-scripts")
   const diffRes = await invoke(handler, {
     method: "POST",
     url: "/api/diff",
+    headers: { host: "127.0.0.1:3488", origin: "null" },
     body: {
       options: {
         manifest: { taps: ["homebrew/services"], formulae: ["git", "ripgrep"], casks: ["raycast", "wezterm"] },
@@ -114,6 +131,7 @@ test("HTTP service serves UI with macOS Wails frame-ancestors CSP and JSON/SSE e
     },
   })
   assert.equal(diffRes.status, 200)
+  assert.equal(diffRes.headers["access-control-allow-origin"], "*")
   const diffJson = diffRes.json()
   assert.deepEqual(diffJson.diff.formulae.missing, ["ripgrep"])
   assert.deepEqual(diffJson.diff.casks.missing, ["wezterm"])
