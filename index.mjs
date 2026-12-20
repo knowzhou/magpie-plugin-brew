@@ -1,0 +1,352 @@
+// Magpie plugin entrypoint:
+// 1. Starts the local HTTP service backing the "Brew Sync" page in Magpie's window.
+// 2. Exposes Homebrew management & sync MCP tools on /mcp/magpie/tools for AI agents.
+// Note: Every exported function in a Magpie plugin module is treated as a plugin factory,
+// so keep helpers in ./lib/* and export only BrewSync here.
+
+import {
+  assertValidNames,
+  getLocalInventory,
+  inventoryToSyncLists,
+  runBrew,
+  searchPackages,
+} from "./lib/brew.mjs"
+import { createBrewServer, listenWithRetry } from "./lib/server.mjs"
+import {
+  buildManifest,
+  computeDiff,
+  DEFAULT_PORT,
+  formatBrewfile,
+  normalizeOptions,
+} from "./lib/sync.mjs"
+
+let activeServer = null
+
+async function startPageService(opts) {
+  if (activeServer) {
+    try {
+      activeServer.close()
+    } catch {}
+    activeServer = null
+  }
+  const envPort = Number(process.env.MAGPIE_BREW_PORT)
+  const port = Number.isInteger(opts.port) && opts.port > 0
+    ? opts.port
+    : (Number.isInteger(envPort) && envPort > 0 ? envPort : DEFAULT_PORT)
+
+  const { server } = createBrewServer({
+    getInitialOptions: () => opts,
+  })
+  await listenWithRetry(server, port)
+  activeServer = server
+
+  const shutdown = () => {
+    if (activeServer) {
+      try {
+        activeServer.close()
+      } catch {}
+      activeServer = null
+    }
+  }
+  process.once("SIGTERM", shutdown)
+  process.once("SIGINT", shutdown)
+  process.once("beforeExit", shutdown)
+}
+
+export const BrewSync = async (_input, rawOptions) => {
+  const opts = normalizeOptions(rawOptions)
+  await startPageService(opts)
+
+  return {
+    tool: {
+      status: {
+        description:
+          "Check macOS Homebrew environment, installed taps/formulae/casks counts, and sync status against Magpie's synced Brew manifest.",
+        args: {
+          type: "object",
+          properties: {},
+        },
+        async execute() {
+          const inv = await getLocalInventory()
+          const localLists = inventoryToSyncLists(inv, { leavesOnly: opts.settings.leavesOnly })
+          const diff = computeDiff(localLists, opts)
+          return {
+            env: inv.env,
+            localSummary: inv.summary,
+            manifest: {
+              updatedAt: opts.manifest.updatedAt,
+              updatedBy: opts.manifest.updatedBy,
+              taps: opts.manifest.taps.length,
+              formulae: opts.manifest.formulae.length,
+              casks: opts.manifest.casks.length,
+            },
+            sync: diff.summary,
+          }
+        },
+      },
+
+      list: {
+        description:
+          "List locally installed Homebrew taps, formulae (top-level leaves or all), and casks, with optional search query or outdated-only filter.",
+        args: {
+          type: "object",
+          properties: {
+            kind: {
+              type: "string",
+              enum: ["all", "formula", "cask", "tap"],
+              description: "Which category to list (default: all)",
+            },
+            leavesOnly: {
+              type: "boolean",
+              description: "For formulae, list only top-level leaves installed on request (default: true)",
+            },
+            outdatedOnly: {
+              type: "boolean",
+              description: "Return only outdated formulae and casks (default: false)",
+            },
+            query: {
+              type: "string",
+              description: "Case-insensitive substring filter on name or description",
+            },
+          },
+        },
+        async execute(args = {}) {
+          const inv = await getLocalInventory()
+          if (!inv.env.installed) return { installed: false, error: "Homebrew is not installed" }
+          const kind = args.kind || "all"
+          const leavesOnly = args.leavesOnly !== false
+          const outdatedOnly = Boolean(args.outdatedOnly)
+          const q = String(args.query || "").trim().toLowerCase()
+
+          const filterPkg = (p) => {
+            if (outdatedOnly && !p.outdated) return false
+            if (q && !p.name.toLowerCase().includes(q) && !p.desc.toLowerCase().includes(q)) return false
+            return true
+          }
+
+          const out = { summary: inv.summary }
+          if (kind === "all" || kind === "tap") {
+            out.taps = q ? inv.taps.filter((t) => t.toLowerCase().includes(q)) : inv.taps
+          }
+          if (kind === "all" || kind === "formula") {
+            const list = leavesOnly ? inv.formulae.filter((f) => f.isLeaf || f.installedOnRequest) : inv.formulae
+            out.formulae = list.filter(filterPkg).map((f) => ({
+              name: f.name,
+              version: f.version,
+              latestVersion: f.latestVersion,
+              outdated: f.outdated,
+              desc: f.desc,
+            }))
+          }
+          if (kind === "all" || kind === "cask") {
+            out.casks = inv.casks.filter(filterPkg).map((c) => ({
+              name: c.name,
+              displayName: c.displayName,
+              version: c.version,
+              latestVersion: c.latestVersion,
+              outdated: c.outdated,
+              desc: c.desc,
+            }))
+          }
+          return out
+        },
+      },
+
+      search: {
+        description: "Search Homebrew for available formulae and casks by keyword.",
+        args: {
+          type: "object",
+          properties: {
+            query: { type: "string", description: "Package name or keyword to search" },
+          },
+          required: ["query"],
+        },
+        async execute(args = {}) {
+          return searchPackages(args.query)
+        },
+      },
+
+      diff: {
+        description:
+          "Compare this Mac's installed Homebrew taps, formulae, and casks against the Magpie-synced manifest.",
+        args: {
+          type: "object",
+          properties: {},
+        },
+        async execute() {
+          const inv = await getLocalInventory()
+          if (!inv.env.installed) return { installed: false, error: "Homebrew is not installed" }
+          const localLists = inventoryToSyncLists(inv, { leavesOnly: opts.settings.leavesOnly })
+          return {
+            hostname: inv.env.hostname,
+            manifestUpdatedAt: opts.manifest.updatedAt,
+            manifestUpdatedBy: opts.manifest.updatedBy,
+            diff: computeDiff(localLists, opts),
+          }
+        },
+      },
+
+      install: {
+        description: "Install one or more Homebrew formulae, casks, or taps on this Mac.",
+        args: {
+          type: "object",
+          properties: {
+            packages: {
+              type: "array",
+              items: { type: "string" },
+              description: "List of package or tap names to install",
+            },
+            kind: {
+              type: "string",
+              enum: ["formula", "cask", "tap"],
+              description: "Package type (default: formula)",
+            },
+          },
+          required: ["packages"],
+        },
+        async execute(args = {}) {
+          const kind = args.kind === "cask" ? "cask" : args.kind === "tap" ? "tap" : "formula"
+          const names = assertValidNames(args.packages, kind === "tap" ? "tap" : "package")
+          if (kind === "tap") {
+            const outputs = []
+            for (const t of names) {
+              const r = await runBrew(["tap", t], { timeout: 180_000 })
+              outputs.push({ tap: t, stdout: r.stdout.trim(), stderr: r.stderr.trim() })
+            }
+            return { ok: true, kind, installed: names, outputs }
+          }
+          const flag = kind === "cask" ? "--cask" : "--formula"
+          const r = await runBrew(["install", flag, ...names], { timeout: 540_000 })
+          return { ok: true, kind, installed: names, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
+        },
+      },
+
+      uninstall: {
+        description: "Uninstall one or more Homebrew formulae, casks, or taps from this Mac.",
+        args: {
+          type: "object",
+          properties: {
+            packages: {
+              type: "array",
+              items: { type: "string" },
+              description: "List of package or tap names to uninstall",
+            },
+            kind: {
+              type: "string",
+              enum: ["formula", "cask", "tap"],
+              description: "Package type (default: formula)",
+            },
+          },
+          required: ["packages"],
+        },
+        async execute(args = {}) {
+          const kind = args.kind === "cask" ? "cask" : args.kind === "tap" ? "tap" : "formula"
+          const names = assertValidNames(args.packages, kind === "tap" ? "tap" : "package")
+          if (kind === "tap") {
+            const outputs = []
+            for (const t of names) {
+              const r = await runBrew(["untap", t], { timeout: 120_000 })
+              outputs.push({ tap: t, stdout: r.stdout.trim(), stderr: r.stderr.trim() })
+            }
+            return { ok: true, kind, removed: names, outputs }
+          }
+          const flag = kind === "cask" ? "--cask" : "--formula"
+          const r = await runBrew(["uninstall", flag, ...names], { timeout: 300_000 })
+          return { ok: true, kind, removed: names, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
+        },
+      },
+
+      upgrade: {
+        description: "Upgrade specified Homebrew formulae/casks or all outdated packages.",
+        args: {
+          type: "object",
+          properties: {
+            all: { type: "boolean", description: "Upgrade all outdated formulae and casks" },
+            packages: {
+              type: "array",
+              items: { type: "string" },
+              description: "Specific packages to upgrade (ignored when all is true)",
+            },
+            kind: {
+              type: "string",
+              enum: ["formula", "cask"],
+              description: "Package type when upgrading specific packages (default: formula)",
+            },
+          },
+        },
+        async execute(args = {}) {
+          if (args.all) {
+            const r = await runBrew(["upgrade"], { timeout: 540_000 })
+            return { ok: true, all: true, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
+          }
+          const kind = args.kind === "cask" ? "cask" : "formula"
+          const names = assertValidNames(args.packages, "package")
+          const r = await runBrew(["upgrade", kind === "cask" ? "--cask" : "--formula", ...names], { timeout: 540_000 })
+          return { ok: true, kind, upgraded: names, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
+        },
+      },
+
+      sync: {
+        description:
+          "Sync Homebrew packages using the Magpie-synced manifest: 'pull' installs missing taps/formulae/casks onto this Mac, 'brewfile' exports a Brewfile from either local packages or the synced manifest.",
+        args: {
+          type: "object",
+          properties: {
+            action: {
+              type: "string",
+              enum: ["pull", "brewfile"],
+              description: "pull: install missing items from synced manifest; brewfile: generate Brewfile text",
+            },
+            source: {
+              type: "string",
+              enum: ["manifest", "local"],
+              description: "For brewfile action: export from synced manifest or local installed packages (default: manifest)",
+            },
+            dryRun: {
+              type: "boolean",
+              description: "For pull action: return what would be installed without running brew install",
+            },
+          },
+          required: ["action"],
+        },
+        async execute(args = {}) {
+          const inv = await getLocalInventory()
+          if (!inv.env.installed) return { installed: false, error: "Homebrew is not installed" }
+          const localLists = inventoryToSyncLists(inv, { leavesOnly: opts.settings.leavesOnly })
+
+          if (args.action === "brewfile") {
+            const manifest = args.source === "local"
+              ? buildManifest(localLists, opts, { mode: "replace", host: inv.env.hostname })
+              : opts.manifest
+            return { source: args.source === "local" ? "local" : "manifest", brewfile: formatBrewfile(manifest) }
+          }
+
+          const diff = computeDiff(localLists, opts)
+          const plan = {
+            taps: diff.taps.missing,
+            formulae: diff.formulae.missing,
+            casks: diff.casks.missing,
+          }
+          if (args.dryRun || (plan.taps.length === 0 && plan.formulae.length === 0 && plan.casks.length === 0)) {
+            return { ok: true, dryRun: Boolean(args.dryRun), plan, installed: { taps: [], formulae: [], casks: [] } }
+          }
+
+          const outputs = []
+          for (const t of plan.taps) {
+            const r = await runBrew(["tap", t], { timeout: 180_000 })
+            outputs.push({ step: `tap ${t}`, stdout: r.stdout.trim(), stderr: r.stderr.trim() })
+          }
+          if (plan.formulae.length > 0) {
+            const r = await runBrew(["install", "--formula", ...plan.formulae], { timeout: 540_000 })
+            outputs.push({ step: `install formulae`, stdout: r.stdout.trim(), stderr: r.stderr.trim() })
+          }
+          if (plan.casks.length > 0) {
+            const r = await runBrew(["install", "--cask", ...plan.casks], { timeout: 540_000 })
+            outputs.push({ step: `install casks`, stdout: r.stdout.trim(), stderr: r.stderr.trim() })
+          }
+          return { ok: true, installed: plan, outputs }
+        },
+      },
+    },
+  }
+}

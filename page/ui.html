@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brew Sync</title>
+<link rel="stylesheet" href="ui.css">
+<script src="ui.js" defer></script>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="title-block">
+      <div class="title-row">
+        <h1 data-t="title">Brew Sync</h1>
+        <span class="pill" id="hostBadge">macOS</span>
+      </div>
+      <p class="subtitle" id="subtitle"></p>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn" id="btnRefresh" data-t="refresh">Refresh</button>
+      <button type="button" class="btn" id="btnUpdate" data-t="brewUpdate">brew update</button>
+      <button type="button" class="btn primary" id="btnUpgradeAll" hidden></button>
+    </div>
+  </header>
+
+  <div class="banner warn" id="envWarning" hidden></div>
+  <div class="banner error" id="errBanner" hidden></div>
+  <div class="banner ok" id="toastBanner" hidden></div>
+
+  <section class="tiles" id="tiles"></section>
+
+  <nav class="tabs" role="tablist" id="mainTabs">
+    <button type="button" role="tab" data-tab="sync" aria-selected="true" data-t="tabSync">Sync</button>
+    <button type="button" role="tab" data-tab="installed" aria-selected="false" data-t="tabInstalled">Installed</button>
+    <button type="button" role="tab" data-tab="search" aria-selected="false" data-t="tabSearch">Search &amp; Install</button>
+    <button type="button" role="tab" data-tab="brewfile" aria-selected="false" data-t="tabBrewfile">Brewfile</button>
+  </nav>
+
+  <!-- TAB: SYNC -->
+  <section class="panel" id="panel-sync">
+    <div class="card sync-card">
+      <div class="sync-head">
+        <div>
+          <h2 data-t="manifestTitle">Magpie Synced Brew Manifest</h2>
+          <p class="muted" id="manifestMeta"></p>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn primary" id="btnPullMissing" data-t="pullMissing">Install Missing</button>
+          <button type="button" class="btn" id="btnPushMerge" data-t="pushMerge">Merge Local → Manifest</button>
+          <button type="button" class="btn" id="btnPushReplace" data-t="pushReplace">Overwrite Manifest</button>
+        </div>
+      </div>
+
+      <div class="sync-prefs" id="syncPrefs">
+        <label class="chk"><input type="checkbox" id="prefLeavesOnly"><span data-t="prefLeavesOnly">Leaves only (top-level formulae)</span></label>
+        <label class="chk"><input type="checkbox" id="prefTaps"><span data-t="taps">Taps</span></label>
+        <label class="chk"><input type="checkbox" id="prefFormulae"><span data-t="formulae">Formulae</span></label>
+        <label class="chk"><input type="checkbox" id="prefCasks"><span data-t="casks">Casks</span></label>
+      </div>
+    </div>
+
+    <div class="diff-grid" id="diffContainer"></div>
+  </section>
+
+  <!-- TAB: INSTALLED -->
+  <section class="panel" id="panel-installed" hidden>
+    <div class="toolbar">
+      <div class="seg" id="kindFilter">
+        <button type="button" data-kind="all" aria-selected="true" data-t="all">All</button>
+        <button type="button" data-kind="formula" aria-selected="false" data-t="formulae">Formulae</button>
+        <button type="button" data-kind="cask" aria-selected="false" data-t="casks">Casks</button>
+        <button type="button" data-kind="tap" aria-selected="false" data-t="taps">Taps</button>
+        <button type="button" data-kind="outdated" aria-selected="false" data-t="outdated">Outdated</button>
+      </div>
+      <input type="search" class="input" id="installedSearch" placeholder="Filter packages…">
+    </div>
+    <div class="card list-card">
+      <ul class="pkg-list" id="installedList"></ul>
+      <p class="empty" id="installedEmpty" hidden></p>
+    </div>
+  </section>
+
+  <!-- TAB: SEARCH -->
+  <section class="panel" id="panel-search" hidden>
+    <form class="search-bar" id="searchForm">
+      <input type="search" class="input grow" id="searchInput" placeholder="Search Homebrew formulae & casks (e.g. ripgrep, raycast)…">
+      <button type="submit" class="btn primary" id="btnDoSearch" data-t="search">Search</button>
+    </form>
+    <div class="search-results" id="searchResults"></div>
+  </section>
+
+  <!-- TAB: BREWFILE -->
+  <section class="panel" id="panel-brewfile" hidden>
+    <div class="card">
+      <div class="sync-head">
+        <div>
+          <h2 data-t="brewfileTitle">Brewfile Import &amp; Export</h2>
+          <p class="muted" data-t="brewfileHint">Export your Magpie-synced manifest as a standard Brewfile, or paste a Brewfile to import into your synced manifest.</p>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn" id="btnGenManifestBf" data-t="fromManifest">From Manifest</button>
+          <button type="button" class="btn" id="btnGenLocalBf" data-t="fromLocal">From This Mac</button>
+          <button type="button" class="btn" id="btnCopyBf" data-t="copy">Copy</button>
+          <button type="button" class="btn primary" id="btnImportBf" data-t="importToManifest">Import → Manifest</button>
+        </div>
+      </div>
+      <textarea class="code-area" id="brewfileText" rows="14" spellcheck="false" placeholder='tap "homebrew/services"&#10;brew "git"&#10;cask "raycast"'></textarea>
+    </div>
+  </section>
+
+  <!-- JOB DRAWER -->
+  <section class="job-drawer" id="jobDrawer" hidden>
+    <div class="job-head">
+      <div class="job-title-wrap">
+        <span class="dot" id="jobDot"></span>
+        <strong id="jobTitle">Running…</strong>
+        <span class="muted" id="jobStep"></span>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn small danger" id="btnCancelJob" data-t="cancel" hidden>Cancel</button>
+        <button type="button" class="btn small" id="btnCloseJob" data-t="close">Close</button>
+      </div>
+    </div>
+    <pre class="job-log" id="jobLog"></pre>
+  </section>
+</div>
+</body>
+</html>

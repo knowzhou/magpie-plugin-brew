@@ -1,0 +1,67 @@
+{
+  "name": "magpie-plugin-brew",
+  "version": "0.1.0",
+  "description": "Homebrew (formulae, casks, and taps) package manager and multi-Mac sync plugin for Magpie",
+  "type": "module",
+  "main": "./index.mjs",
+  "files": [
+    "index.mjs",
+    "lib",
+    "page",
+    "README.md"
+  ],
+  "keywords": [
+    "magpie",
+    "magpie-page",
+    "brew",
+    "homebrew",
+    "cask",
+    "sync",
+    "macos"
+  ],
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "dev": "node -e \"import('./index.mjs').then(m => m.BrewSync({}, { port: Number(process.env.MAGPIE_BREW_PORT) || 3488 }))\""
+  },
+  "magpie": {
+    "name": "Brew Sync",
+    "page": {
+      "title": "Brew Sync",
+      "titles": {
+        "zh": "Brew 同步",
+        "zh-TW": "Brew 同步",
+        "ja": "Brew 同期"
+      },
+      "file": "page/index.html",
+      "icon": "page/icon.svg",
+      "service": {
+        "port": 3488,
+        "option": "port"
+      },
+      "keepAlive": true
+    },
+    "options": {
+      "port": 3488,
+      "manifest": {
+        "version": 1,
+        "updatedAt": "",
+        "updatedBy": "",
+        "taps": [],
+        "formulae": [],
+        "casks": []
+      },
+      "ignore": {
+        "taps": [],
+        "formulae": [],
+        "casks": []
+      },
+      "settings": {
+        "leavesOnly": true,
+        "includeTaps": true,
+        "includeFormulae": true,
+        "includeCasks": true
+      }
+    }
+  }
+}

@@ -1,0 +1,139 @@
+import assert from "node:assert/strict"
+import { EventEmitter } from "node:events"
+import { PassThrough } from "node:stream"
+import test from "node:test"
+import { JobManager } from "../lib/jobs.mjs"
+import { createBrewServer } from "../lib/server.mjs"
+
+function createFakeSpawn() {
+  const calls = []
+  const spawnFn = (args) => {
+    calls.push(args)
+    const child = new EventEmitter()
+    child.stdout = new PassThrough()
+    child.stderr = new PassThrough()
+    child.killed = false
+    child.kill = () => {
+      child.killed = true
+      child.emit("close", 143)
+    }
+    queueMicrotask(() => {
+      child.stdout.write(`ran: brew ${args.join(" ")}\n`)
+      child.stdout.end()
+      child.stderr.end()
+      child.emit("close", 0)
+    })
+    return child
+  }
+  return { spawnFn, calls }
+}
+
+async function invoke(handler, { method = "GET", url = "/", headers = { host: "127.0.0.1:3488" }, body = null } = {}) {
+  const req = new PassThrough()
+  req.method = method
+  req.url = url
+  req.headers = headers
+  if (body !== null) {
+    req.end(typeof body === "string" ? body : JSON.stringify(body))
+  } else {
+    req.end()
+  }
+
+  let status = 200
+  let resHeaders = {}
+  const chunks = []
+  let endedResolve
+  const ended = new Promise((r) => { endedResolve = r })
+
+  const res = {
+    writeHead(code, hdrs = {}) {
+      status = code
+      for (const [k, v] of Object.entries(hdrs)) {
+        resHeaders[k.toLowerCase()] = String(v)
+      }
+    },
+    write(chunk) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)))
+    },
+    end(chunk) {
+      if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)))
+      endedResolve()
+    },
+  }
+
+  await handler(req, res)
+  await ended
+  const text = Buffer.concat(chunks).toString("utf8")
+  return {
+    status,
+    headers: resHeaders,
+    text,
+    json: () => JSON.parse(text),
+  }
+}
+
+test("HTTP service serves UI with macOS Wails frame-ancestors CSP and JSON/SSE endpoints", async () => {
+  const { spawnFn, calls } = createFakeSpawn()
+  const jobs = new JobManager({ spawnFn })
+  const fakeInventory = {
+    env: { platform: "darwin", arch: "arm64", hostname: "Test-Mac", installed: true, version: "7.0.0", prefix: "/opt/homebrew" },
+    taps: ["homebrew/services"],
+    formulae: [
+      { name: "git", shortName: "git", tap: "homebrew/core", desc: "Git VCS", version: "2.48.0", latestVersion: "2.48.0", outdated: false, installedOnRequest: true, isLeaf: true, kind: "formula" },
+    ],
+    casks: [
+      { name: "raycast", shortName: "raycast", displayName: "Raycast", tap: "homebrew/cask", desc: "Launcher", version: "1.90.0", latestVersion: "1.90.0", outdated: false, kind: "cask" },
+    ],
+    leaves: ["git"],
+    summary: { taps: 1, formulae: 1, leaves: 1, casks: 1, outdated: 0 },
+  }
+
+  const { handler } = createBrewServer({
+    getInventoryFn: async () => fakeInventory,
+    searchFn: async (q) => ({ formulae: [`${q}-cli`], casks: [`${q}-app`] }),
+    jobs,
+  })
+
+  // 1. UI HTML has CSP frame-ancestors * wails:
+  const uiRes = await invoke(handler, { method: "GET", url: "/" })
+  assert.equal(uiRes.status, 200)
+  assert.match(uiRes.headers["content-security-policy"] || "", /frame-ancestors \* wails:/)
+
+  // 2. DNS rebinding protection rejects non-loopback Host
+  const badHost = await invoke(handler, { method: "GET", url: "/api/health", headers: { host: "evil.example.com" } })
+  assert.equal(badHost.status, 403)
+
+  // 3. Diff API
+  const diffRes = await invoke(handler, {
+    method: "POST",
+    url: "/api/diff",
+    body: {
+      options: {
+        manifest: { taps: ["homebrew/services"], formulae: ["git", "ripgrep"], casks: ["raycast", "wezterm"] },
+      },
+    },
+  })
+  assert.equal(diffRes.status, 200)
+  const diffJson = diffRes.json()
+  assert.deepEqual(diffJson.diff.formulae.missing, ["ripgrep"])
+  assert.deepEqual(diffJson.diff.casks.missing, ["wezterm"])
+
+  // 4. Sync apply triggers streaming job & SSE stream completes
+  const applyRes = await invoke(handler, {
+    method: "POST",
+    url: "/api/sync/apply",
+    body: { taps: ["extra/tap"], formulae: ["ripgrep"], casks: ["wezterm"] },
+  })
+  assert.equal(applyRes.status, 202)
+  const { job } = applyRes.json()
+  assert.ok(job.id)
+
+  const streamRes = await invoke(handler, { method: "GET", url: `/api/jobs/${job.id}/stream` })
+  assert.equal(streamRes.status, 200)
+  assert.match(streamRes.headers["content-type"] || "", /text\/event-stream/)
+  assert.match(streamRes.text, /event: done/)
+  assert.equal(calls.length, 3)
+  assert.deepEqual(calls[0], ["tap", "extra/tap"])
+  assert.deepEqual(calls[1], ["install", "--formula", "ripgrep"])
+  assert.deepEqual(calls[2], ["install", "--cask", "wezterm"])
+})
