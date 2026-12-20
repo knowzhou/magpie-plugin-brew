@@ -84,6 +84,7 @@
         "casks": []
       },
       "settings": {
+        "autoInstallMissing": true,
         "leavesOnly": true,
         "includeTaps": true,
         "includeFormulae": true,

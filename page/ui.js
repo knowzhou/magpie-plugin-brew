@@ -150,6 +150,7 @@
       pullSelected: (n) => `Install Selected (${n})`,
       pushMerge: "Merge Local → Manifest",
       pushReplace: "Overwrite Manifest",
+      prefAutoInstall: "Auto-install missing packages",
       prefLeavesOnly: "Leaves only (top-level formulae)",
       taps: "Taps",
       formulae: "Formulae",
@@ -214,6 +215,7 @@
       pullSelected: (n) => `安装所选 (${n})`,
       pushMerge: "合并本机 → 清单",
       pushReplace: "用本机覆盖清单",
+      prefAutoInstall: "自动安装缺失包",
       prefLeavesOnly: "仅同步顶层显式安装的 Formula（Leaves）",
       taps: "Taps",
       formulae: "Formulae",
@@ -278,6 +280,7 @@
       pullSelected: (n) => `安裝所選 (${n})`,
       pushMerge: "合併本機 → 清單",
       pushReplace: "以本機覆蓋清單",
+      prefAutoInstall: "自動安裝缺少套件",
       prefLeavesOnly: "僅同步頂層明確安裝的 Formula（Leaves）",
       taps: "Taps",
       formulae: "Formulae",
@@ -342,6 +345,7 @@
       pullSelected: (n) => `選択項目を導入 (${n})`,
       pushMerge: "ローカル → マニフェストへマージ",
       pushReplace: "ローカルで上書き",
+      prefAutoInstall: "未インストールを自動導入",
       prefLeavesOnly: "トップレベルの Formula のみ同期（Leaves）",
       taps: "Taps",
       formulae: "Formulae",
@@ -516,6 +520,7 @@
       ? t.manifestInfo(m.updatedBy, formatTime(m.updatedAt), m.taps.length, m.formulae.length, m.casks.length)
       : t.manifestEmpty
 
+    $("prefAutoInstall").checked = opts.settings.autoInstallMissing
     $("prefLeavesOnly").checked = opts.settings.leavesOnly
     $("prefTaps").checked = opts.settings.includeTaps
     $("prefFormulae").checked = opts.settings.includeFormulae
@@ -989,14 +994,20 @@
   }
 
   $("syncPrefs").addEventListener("change", async () => {
+    const wasAuto = Boolean(state.options?.settings?.autoInstallMissing)
     const next = structuredClone(state.options)
     next.settings = {
+      autoInstallMissing: $("prefAutoInstall").checked,
       leavesOnly: $("prefLeavesOnly").checked,
       includeTaps: $("prefTaps").checked,
       includeFormulae: $("prefFormulae").checked,
       includeCasks: $("prefCasks").checked,
     }
     await saveOptions(next)
+    if (!wasAuto && next.settings.autoInstallMissing) {
+      const res = await api("./api/autosync/check", { method: "POST", body: { options: next } }).catch(() => null)
+      if (res?.triggered && res.job) watchJob(res.job)
+    }
   })
 
   $("kindFilter").addEventListener("click", (e) => {
@@ -1137,5 +1148,10 @@
     }
     applyStaticWords()
     await loadAll({ refresh: false })
+    try {
+      const { jobs } = await api("./api/jobs")
+      const active = (jobs || []).find((j) => j.status === "running" || j.status === "queued")
+      if (active) watchJob(active)
+    } catch {}
   })()
 })()

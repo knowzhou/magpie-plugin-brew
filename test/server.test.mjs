@@ -158,4 +158,33 @@ test("HTTP service serves UI with macOS Wails frame-ancestors CSP and JSON/SSE e
   assert.deepEqual(calls[0], ["tap", "extra/tap"])
   assert.deepEqual(calls[1], ["install", "--formula", "ripgrep"])
   assert.deepEqual(calls[2], ["install", "--cask", "wezterm"])
+
+  // 5. Auto-install check skips when disabled and enqueues missing items when enabled (default)
+  const autoOff = await invoke(handler, {
+    method: "POST",
+    url: "/api/autosync/check",
+    body: {
+      options: {
+        settings: { autoInstallMissing: false },
+        manifest: { formulae: ["ripgrep"], casks: ["wezterm"] },
+      },
+    },
+  })
+  assert.equal(autoOff.status, 200)
+  assert.equal(autoOff.json().triggered, false)
+  assert.equal(autoOff.json().reason, "disabled")
+
+  const autoOn = await invoke(handler, {
+    method: "POST",
+    url: "/api/autosync/check",
+    body: {
+      options: {
+        manifest: { formulae: ["git", "fd"], casks: ["raycast", "orbstack"] },
+      },
+    },
+  })
+  assert.equal(autoOn.status, 202)
+  const autoJson = autoOn.json()
+  assert.equal(autoJson.triggered, true)
+  assert.deepEqual(autoJson.plan, { taps: [], formulae: ["fd"], casks: ["orbstack"] })
 })

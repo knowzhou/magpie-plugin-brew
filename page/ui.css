@@ -242,6 +242,10 @@ body.panel-mode { background: transparent; }
   display: flex; align-items: center; justify-content: space-between;
   gap: 8px; flex-wrap: wrap;
 }
+.panel-meta-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap; margin-top: 4px;
+}
 .panel-stats {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px; margin-top: 10px;

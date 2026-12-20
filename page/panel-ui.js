@@ -109,6 +109,7 @@
       outdated: "Outdated",
       saved: "Saved to Magpie Sync manifest.",
       noBrew: "Homebrew not found on this machine.",
+      autoInstall: "Auto-install missing",
       hint: "Open Brew Sync in the sidebar for full package management & Brewfile.",
     },
     zh: {
@@ -126,6 +127,7 @@
       outdated: "可更新",
       saved: "已保存到 Magpie 同步清单。",
       noBrew: "当前电脑未检测到 Homebrew。",
+      autoInstall: "自动安装缺失包",
       hint: "完整管理、搜索与 Brewfile 请打开左侧边栏「Brew 同步」页面。",
     },
     "zh-TW": {
@@ -143,6 +145,7 @@
       outdated: "可更新",
       saved: "已儲存至 Magpie 同步清單。",
       noBrew: "目前電腦未偵測到 Homebrew。",
+      autoInstall: "自動安裝缺少套件",
       hint: "完整管理、搜尋與 Brewfile 請開啟左側邊欄「Brew 同步」頁面。",
     },
     ja: {
@@ -160,6 +163,7 @@
       outdated: "更新あり",
       saved: "Magpie 同期マニフェストに保存しました。",
       noBrew: "この Mac に Homebrew が見つかりません。",
+      autoInstall: "未導入を自動導入",
       hint: "詳細な管理・検索・Brewfile はサイドバーの「Brew 同期」ページを開いてください。",
     },
   }
@@ -195,6 +199,10 @@
     $("pTitle").textContent = t.title
     $("pRefresh").textContent = t.refresh
     $("pJobCancel").textContent = t.cancel
+    $("pAutoInstallLabel").textContent = t.autoInstall
+    if (state.options?.settings) {
+      $("pAutoInstall").checked = state.options.settings.autoInstallMissing !== false
+    }
 
     const inv = state.inventory
     const diff = state.diff
@@ -334,6 +342,18 @@
   $("pJobCancel").onclick = () => {
     if (state.activeJobId) api(`./api/jobs/${state.activeJobId}/cancel`, { method: "POST" }).catch(() => {})
   }
+  $("pAutoInstall").addEventListener("change", async () => {
+    if (!state.options) return
+    const next = structuredClone(state.options)
+    next.settings.autoInstallMissing = $("pAutoInstall").checked
+    if (bridgeConnected) await callParent("options.set", { options: next })
+    showToast(L().saved)
+    await load(false)
+    if (next.settings.autoInstallMissing) {
+      const res = await api("./api/autosync/check", { method: "POST", body: { options: next } }).catch(() => null)
+      if (res?.triggered && res.job) watchJob(res.job)
+    }
+  })
 
   if (typeof ResizeObserver !== "undefined") {
     new ResizeObserver(postSize).observe($("panelRoot"))
@@ -348,5 +368,10 @@
       } catch {}
     }
     await load(false)
+    try {
+      const { jobs } = await api("./api/jobs")
+      const active = (jobs || []).find((j) => j.status === "running" || j.status === "queued")
+      if (active) watchJob(active)
+    } catch {}
   })()
 })()

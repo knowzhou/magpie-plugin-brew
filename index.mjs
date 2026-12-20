@@ -21,8 +21,15 @@ import {
 } from "./lib/sync.mjs"
 
 let activeServer = null
+let autoSyncTimer = null
+
+const AUTO_SYNC_DELAY_MS = 5_000
 
 async function startPageService(opts) {
+  if (autoSyncTimer) {
+    clearTimeout(autoSyncTimer)
+    autoSyncTimer = null
+  }
   if (activeServer) {
     try {
       activeServer.close()
@@ -34,13 +41,26 @@ async function startPageService(opts) {
     ? opts.port
     : (Number.isInteger(envPort) && envPort > 0 ? envPort : DEFAULT_PORT)
 
-  const { server } = createBrewServer({
+  const { server, runAutoInstallCheck } = createBrewServer({
     getInitialOptions: () => opts,
   })
   await listenWithRetry(server, port)
   activeServer = server
 
+  // Auto-install missing packages after a short delay (unref'd so short-lived CLI/test processes exit cleanly)
+  if (opts.settings.autoInstallMissing && process.env.MAGPIE_BREW_NO_AUTO_INSTALL !== "1") {
+    autoSyncTimer = setTimeout(() => {
+      autoSyncTimer = null
+      runAutoInstallCheck(opts).catch(() => {})
+    }, AUTO_SYNC_DELAY_MS)
+    autoSyncTimer.unref?.()
+  }
+
   const shutdown = () => {
+    if (autoSyncTimer) {
+      clearTimeout(autoSyncTimer)
+      autoSyncTimer = null
+    }
     if (activeServer) {
       try {
         activeServer.close()
