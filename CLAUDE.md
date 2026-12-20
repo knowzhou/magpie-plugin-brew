@@ -25,7 +25,7 @@
 3. **Strict sandbox CSP on entry HTML**: `page/index.html` and `page/panel.html` must have zero inline `<script>` tags and load `_magpie/bridge.js`.
 4. **macOS Wails WebView framing**: All HTML served by `lib/server.mjs` (`/`, `/panel.html`) must set `Content-Security-Policy: frame-ancestors * wails:`.
 5. **Sandboxed iframe CORS (`Origin: null`)**: Inside Magpie's `sandbox="allow-scripts"` iframe, `fetch`/`EventSource` sends `Origin: null`. `lib/server.mjs` must handle `OPTIONS` preflight and emit CORS headers for `Origin: null` and loopback origins only, while rejecting non-loopback `Host` headers.
-6. **Options sync & host restart**: Synced manifest state lives in `magpie.options` (max 1 MiB compact JSON). Calling `options.set` restarts Magpie's Bun host; keep `listenWithRetry` on the server and transient retry logic in frontend `api()`.
+6. **Options sync & host restart**: Synced manifest state lives in `magpie.options` (max 1 MiB compact JSON). Calling `options.set` or updating restarts Magpie's Bun host while the old host drains; NEVER `await` port binding inside `BrewSync` load—use `startListeningInBackground` (unref'd retry on `EADDRINUSE`) so the new host finishes loading, Magpie stops the old host, and the new host takes over the port cleanly.
 7. **Tap vs package diffing**: `computeDiff` matches tap-qualified formulae/casks by `shortName` (`matchShort: true`), but **never** taps (`matchShort: false`), since distinct taps commonly end in `/tap`.
 8. **4-language i18n**: Keep `en`, `zh`, `zh-TW`, and `ja` in sync across `package.json` (`magpie.summary`, `titles`), `README*.md`, `page/ui.js`, `page/panel-ui.js`, `page/boot.js`, and `page/panel-boot.js`.
 

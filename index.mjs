@@ -11,7 +11,7 @@ import {
   runBrew,
   searchPackages,
 } from "./lib/brew.mjs"
-import { createBrewServer, listenWithRetry } from "./lib/server.mjs"
+import { createBrewServer, startListeningInBackground } from "./lib/server.mjs"
 import {
   buildManifest,
   computeDiff,
@@ -20,21 +20,19 @@ import {
   normalizeOptions,
 } from "./lib/sync.mjs"
 
-let activeServer = null
+let stopActiveServer = null
 let autoSyncTimer = null
 
 const AUTO_SYNC_DELAY_MS = 5_000
 
-async function startPageService(opts) {
+function startPageService(opts) {
   if (autoSyncTimer) {
     clearTimeout(autoSyncTimer)
     autoSyncTimer = null
   }
-  if (activeServer) {
-    try {
-      activeServer.close()
-    } catch {}
-    activeServer = null
+  if (stopActiveServer) {
+    stopActiveServer()
+    stopActiveServer = null
   }
   const envPort = Number(process.env.MAGPIE_BREW_PORT)
   const port = Number.isInteger(opts.port) && opts.port > 0
@@ -44,8 +42,7 @@ async function startPageService(opts) {
   const { server, runAutoInstallCheck } = createBrewServer({
     getInitialOptions: () => opts,
   })
-  await listenWithRetry(server, port)
-  activeServer = server
+  stopActiveServer = startListeningInBackground(server, port)
 
   // Auto-install missing packages after a short delay (unref'd so short-lived CLI/test processes exit cleanly)
   if (opts.settings.autoInstallMissing && process.env.MAGPIE_BREW_NO_AUTO_INSTALL !== "1") {
@@ -61,11 +58,9 @@ async function startPageService(opts) {
       clearTimeout(autoSyncTimer)
       autoSyncTimer = null
     }
-    if (activeServer) {
-      try {
-        activeServer.close()
-      } catch {}
-      activeServer = null
+    if (stopActiveServer) {
+      stopActiveServer()
+      stopActiveServer = null
     }
   }
   process.once("SIGTERM", shutdown)
@@ -75,7 +70,7 @@ async function startPageService(opts) {
 
 export const BrewSync = async (_input, rawOptions) => {
   const opts = normalizeOptions(rawOptions)
-  await startPageService(opts)
+  startPageService(opts)
 
   return {
     tool: {
