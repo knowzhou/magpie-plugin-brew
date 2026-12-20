@@ -128,9 +128,51 @@
       noBrew: "当前电脑未检测到 Homebrew。",
       hint: "完整管理、搜索与 Brewfile 请打开左侧边栏「Brew 同步」页面。",
     },
+    "zh-TW": {
+      title: "Brew 同步",
+      refresh: "重新整理",
+      pull: (n) => `安裝缺少 (${n})`,
+      push: "合併 → 清單",
+      upgrade: (n) => `更新 (${n})`,
+      cancel: "取消",
+      inSync: "已同步",
+      needsSync: (m, e) => `缺少 ${m} · 僅本機 ${e}`,
+      formulae: "Formulae",
+      casks: "Casks",
+      taps: "Taps",
+      outdated: "可更新",
+      saved: "已儲存至 Magpie 同步清單。",
+      noBrew: "目前電腦未偵測到 Homebrew。",
+      hint: "完整管理、搜尋與 Brewfile 請開啟左側邊欄「Brew 同步」頁面。",
+    },
+    ja: {
+      title: "Brew 同期",
+      refresh: "更新",
+      pull: (n) => `未導入を導入 (${n})`,
+      push: "マージ → マニフェスト",
+      upgrade: (n) => `更新 (${n})`,
+      cancel: "キャンセル",
+      inSync: "同期済み",
+      needsSync: (m, e) => `未導入 ${m} · ローカルのみ ${e}`,
+      formulae: "Formulae",
+      casks: "Casks",
+      taps: "Taps",
+      outdated: "更新あり",
+      saved: "Magpie 同期マニフェストに保存しました。",
+      noBrew: "この Mac に Homebrew が見つかりません。",
+      hint: "詳細な管理・検索・Brewfile はサイドバーの「Brew 同期」ページを開いてください。",
+    },
   }
 
-  const L = () => (String(state.lang || "").toLowerCase().startsWith("zh") ? I18N.zh : I18N.en)
+  const resolveLang = (raw) => {
+    const l = String(raw || "").toLowerCase()
+    if (l.startsWith("zh-tw") || l.startsWith("zh-hk") || l.startsWith("zh-mo") || l.includes("hant")) return "zh-TW"
+    if (l.startsWith("zh")) return "zh"
+    if (l.startsWith("ja")) return "ja"
+    return "en"
+  }
+
+  const L = () => I18N[resolveLang(state.lang)] || I18N.en
 
   function showErr(msg) {
     const el = $("pError")

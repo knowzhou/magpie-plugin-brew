@@ -1,51 +1,56 @@
 # magpie-plugin-brew
 
-[Magpie](https://usemagpie.ai) 的 Homebrew（含 Cask 与 Tap）包管理与多 Mac 同步插件。
+**English** | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md)
 
-安装了 Magpie 的多台 macOS 电脑可以借助本插件，直接通过 **Magpie 内置的加密同步**（GitHub / WebDAV / S3 / Azure / Google Drive），在多台 Mac 之间同步 Homebrew `taps`、`formulae` 与 `casks`，并在 Magpie 窗口内可视化管理、搜索、安装、更新和卸载包；同时自动向接入 Magpie 的 AI Agent 提供 Homebrew MCP 工具。
+A Homebrew (formulae, casks, and taps) package manager and multi-Mac sync plugin for [Magpie](https://usemagpie.ai).
 
-## 功能特性
+Macs running Magpie can use this plugin to sync Homebrew `taps`, `formulae`, and `casks` across machines via **Magpie's built-in encrypted Sync** (GitHub / WebDAV / S3 / Azure / Google Drive), manage packages visually inside Magpie (both a full sidebar page and a compact Settings panel), and expose Homebrew MCP tools to connected AI agents.
 
-- **多 Mac 同步（基于 Magpie Sync）**：
-  - 将同步清单保存在插件的 `options`（`plugins.json`）中，随 Magpie 内置同步自动加密同步到你的所有 Mac，无需额外配置外部服务器或仓库。
-  - **智能 Diff 对比**：清晰展示「本机缺失待安装」「仅本机存在」「已同步」「已忽略」四类状态。
-  - **合并 / 覆盖双模式**：支持将本机包「合并」进清单（保留其他 Mac 的包），也支持用本机覆盖清单。
-  - **选择性安装**：支持勾选部分缺失包安装，或一键补齐所有缺失的 Tap、Formula 和 Cask。
-  - **仅同步 Leaves**：默认仅同步用户显式安装的顶层 Formula（`brew leaves --installed-on-request`），避免把上百个底层依赖写入清单。
-  - **忽略列表**：可为特定机器独有的包添加忽略，互不干扰。
-- **本地 Homebrew 包管理**：
-  - 浏览已安装的 Formulae、Casks、Taps 及可更新（Outdated）列表。
-  - 在线搜索 Homebrew Formula 与 Cask 并一键安装。
-  - 单个更新 / 一键全部更新 / 执行 `brew update` / 卸载，所有操作通过串行任务队列执行并支持 **SSE 实时日志流** 与随时取消。
-- **Brewfile 导入导出**：支持导出标准 `Brewfile`，也支持粘贴已有 `Brewfile` 导入到 Magpie 同步清单。
-- **AI Agent MCP 工具**：自动在 Magpie 的 `/mcp/magpie/tools` 注册 `brew_status`、`brew_list`、`brew_search`、`brew_diff`、`brew_install`、`brew_uninstall`、`brew_upgrade`、`brew_sync`。
-- **原生体验**：自动跟随 Magpie 浅色/深色主题、壁纸透明质感与中英文语言切换，兼容 Magpie 桌面客户端（macOS Wails）和 `magpie web`。
+## Features
 
-## 安装
+- **Multi-Mac Sync via Magpie Sync**:
+  - Stores your Brew manifest in the plugin's `options` (`plugins.json`), automatically encrypted and synced across your Macs by Magpie—no extra server or separate dotfiles repo required.
+  - **Smart Diff View**: Separates packages into *Missing on This Mac*, *Only on This Mac*, *Synced*, and *Ignored*.
+  - **Merge & Overwrite Modes**: Merge this Mac's packages into the synced manifest without removing packages from other Macs, or overwrite the manifest with this Mac's current state.
+  - **Selective Install**: Pick specific missing packages or install all missing taps, formulae, and casks in one click.
+  - **Leaves-Only Formulae**: Enabled by default (`brew leaves --installed-on-request`) so only top-level explicitly installed formulae are synced instead of transitive dependencies.
+  - **Per-Package Ignore List**: Keep machine-specific packages out of sync cleanly.
+- **Local Homebrew Package Manager**:
+  - Browse installed Formulae, Casks, Taps, and Outdated packages with instant filtering.
+  - Search Homebrew formulae & casks and install directly from the UI.
+  - Upgrade individual packages or all outdated packages, run `brew update`, and uninstall packages—all executed through a serialized job queue with **live SSE log streaming** and cancellation.
+- **Full Page + Compact Settings Panel**:
+  - **Sidebar Page (`magpie.page`)**: Full-featured **Brew Sync** page under *Plugins* in Magpie's sidebar.
+  - **Settings Panel (`magpie.panels`)**: Compact status & quick-action panel embedded in *Settings → Plugins*.
+- **Brewfile Import & Export**: Export your synced manifest or local Mac packages to a standard `Brewfile`, or paste a `Brewfile` to import into the synced manifest.
+- **MCP Tools for AI Agents**: Registers `magpie-plugin-brew_status`, `magpie-plugin-brew_list`, `magpie-plugin-brew_search`, `magpie-plugin-brew_diff`, `magpie-plugin-brew_install`, `magpie-plugin-brew_uninstall`, `magpie-plugin-brew_upgrade`, and `magpie-plugin-brew_sync` on `/mcp/magpie/tools`.
+- **Native Magpie Experience**: Automatically adapts to Magpie's light/dark theme, wallpaper translucency, and language (`en`, `zh`, `zh-TW`, `ja`), working in both the macOS desktop app and `magpie web`.
 
-### 本地文件夹安装（开发 / 自用）
+## Installation
 
-```sh
-magpie plugin add /path/to/magpie-plugin-brew
-```
-
-### 从 GitHub 安装
+### From GitHub
 
 ```sh
 magpie plugin add github:knowzhou/magpie-plugin-brew#main
 ```
 
-安装完成后，在 Magpie 左侧边栏的 **插件 → Brew 同步**（`Brew Sync`）中即可打开页面。
+### From a Local Folder
 
-## 多台 Mac 同步流程
+```sh
+magpie plugin add /path/to/magpie-plugin-brew
+```
 
-1. 确保两台 Mac 都在 Magpie 中开启了 **设置 → 同步与备份**（GitHub / WebDAV / S3 / Azure / Google Drive 均可）。
-2. 在 **Mac A** 上安装 `magpie-plugin-brew`，打开 **Brew 同步** 页面，点击 **合并本机 → 清单**（或 **用本机覆盖清单**），保存后 Magpie 会自动同步到云端。
-3. 在 **Mac B** 上，Magpie 同步完成后会自动安装本插件并拉取最新同步清单；打开 **Brew 同步** 页面即可看到本机缺失的 Taps / Formulae / Casks，点击 **一键安装缺失包** 即可完成同步。
+Once installed, open **Plugins → Brew Sync** in the sidebar, or check the compact panel in **Settings → Plugins**.
 
-## 配置项（Options）
+## Multi-Mac Sync Workflow
 
-可在 Magpie 的 **插件 → Brew Sync → 选项** 或命令行 `magpie plugin options` 中查看/修改：
+1. Enable **Settings → Sync and backup** in Magpie on each Mac using the same sync backend (GitHub, WebDAV, S3, Azure, or Google Drive).
+2. On **Mac A**, open **Brew Sync → Sync** and click **Merge Local → Manifest** (or **Overwrite Manifest**). Magpie will automatically push the updated manifest.
+3. On **Mac B**, once Magpie finishes syncing, open **Brew Sync → Sync** to inspect missing taps, formulae, and casks, then click **Install Missing**.
+
+## Options
+
+Configurable via **Plugins → Brew Sync → Options** or `magpie plugin options`:
 
 ```json
 {
@@ -72,15 +77,15 @@ magpie plugin add github:knowzhou/magpie-plugin-brew#main
 }
 ```
 
-## 开发与测试
+## Development & Testing
 
-零外部运行时依赖，兼容 Bun（Magpie 插件宿主）与 Node.js（v20+）：
+Zero runtime dependencies; compatible with Bun (Magpie's plugin host) and Node.js (v20+):
 
 ```sh
-# 运行单元测试与集成测试
+# Run unit and integration tests
 npm test
 
-# 独立启动本地预览服务（http://127.0.0.1:3488）
+# Start standalone local preview server (http://127.0.0.1:3488)
 npm run dev
 ```
 

@@ -29,6 +29,20 @@ test("package.json matches Magpie page + service plugin contract", async () => {
   const panelHtml = await readFile(path.join(ROOT, pkg.magpie.panels[0].file), "utf8")
   assert.match(panelHtml, /_magpie\/bridge\.js/)
   assert.doesNotMatch(panelHtml, /<script(?![^>]*\bsrc=)[^>]*>/i)
+
+  // Ensure 4-language README files, summary, and UI locale tables exist (en, zh, zh-TW, ja)
+  for (const locale of ["en", "zh", "zh-TW", "ja"]) {
+    assert.ok(pkg.magpie?.summary?.[locale], `missing magpie.summary.${locale}`)
+  }
+  for (const readme of ["README.md", "README.zh-CN.md", "README.zh-TW.md", "README.ja.md"]) {
+    const content = await readFile(path.join(ROOT, readme), "utf8")
+    assert.ok(content.length > 100, `${readme} should not be empty`)
+  }
+  for (const uiFile of ["page/ui.js", "page/panel-ui.js"]) {
+    const src = await readFile(path.join(ROOT, uiFile), "utf8")
+    assert.match(src, /"zh-TW":/)
+    assert.match(src, /\bja:\s*\{/)
+  }
 })
 
 test("index.mjs exports exactly one plugin factory and registers valid MCP tools", async (t) => {

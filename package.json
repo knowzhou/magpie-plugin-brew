@@ -8,7 +8,10 @@
     "index.mjs",
     "lib",
     "page",
-    "README.md"
+    "README.md",
+    "README.zh-CN.md",
+    "README.zh-TW.md",
+    "README.ja.md"
   ],
   "keywords": [
     "magpie",
@@ -33,7 +36,9 @@
     "name": "Brew Sync",
     "summary": {
       "en": "Manage Homebrew formulae, casks, and taps and sync them across Macs via Magpie Sync.",
-      "zh": "管理 Homebrew（含 Cask 与 Tap）包，并借助 Magpie 同步在多台 Mac 之间一键同步。"
+      "zh": "管理 Homebrew（含 Cask 与 Tap）包，并借助 Magpie 同步在多台 Mac 之间一键同步。",
+      "zh-TW": "管理 Homebrew（含 Cask 與 Tap）套件，並透過 Magpie 同步在多台 Mac 之間一鍵同步。",
+      "ja": "Homebrew の Formula・Cask・Tap を管理し、Magpie Sync で複数の Mac 間に同期するプラグイン。"
     },
     "icon": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 16 16' fill='none' stroke='%23d97706' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 5.5h7.5v6.5a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2V5.5Z'/%3E%3Cpath d='M11 6.75h1.5a1.5 1.5 0 0 1 0 3H11'/%3E%3Cpath d='M4.2 5.5a2.1 2.1 0 0 1 1.6-3.2 2.2 2.2 0 0 1 3.7.4 1.8 1.8 0 0 1 1.3 2.8'/%3E%3Cpath d='M6 8.25v3.25'/%3E%3Cpath d='M8.5 8.25v3.25'/%3E%3C/svg%3E",
     "page": {

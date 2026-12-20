@@ -5,8 +5,13 @@
   const statusEl = document.getElementById("status")
   try {
     const info = await magpie.ready
-    if (info?.lang && String(info.lang).startsWith("zh")) {
+    const lang = String(info?.lang || "").toLowerCase()
+    if (lang.startsWith("zh-tw") || lang.startsWith("zh-hk") || lang.startsWith("zh-mo") || lang.includes("hant")) {
+      statusEl.textContent = "正在連線 Brew 同步服務…"
+    } else if (lang.startsWith("zh")) {
       statusEl.textContent = "正在连接 Brew 同步服务…"
+    } else if (lang.startsWith("ja")) {
+      statusEl.textContent = "Brew 同期サービスに接続中…"
     }
     if (magpie.service) {
       window.location.replace(magpie.service)
