@@ -76,12 +76,14 @@
         "updatedBy": "",
         "taps": [],
         "formulae": [],
-        "casks": []
+        "casks": [],
+        "npm": []
       },
       "ignore": {
         "taps": [],
         "formulae": [],
-        "casks": []
+        "casks": [],
+        "npm": []
       },
       "settings": {
         "autoInstallMissing": true,
@@ -89,7 +91,16 @@
         "leavesOnly": true,
         "includeTaps": true,
         "includeFormulae": true,
-        "includeCasks": true
+        "includeCasks": true,
+        "includeNpm": true
+      },
+      "schedule": {
+        "enabled": true,
+        "syncMissingHours": 6,
+        "brewUpdateHours": 24,
+        "brewUpgradeHours": 0,
+        "upgradeFormulaeOnly": true,
+        "npmUpgradeHours": 0
       }
     }
   }

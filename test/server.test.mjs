@@ -74,9 +74,11 @@ async function invoke(handler, { method = "GET", url = "/", headers = { host: "1
 
 test("HTTP service serves UI with macOS Wails frame-ancestors CSP and JSON/SSE endpoints", async () => {
   const { spawnFn, calls } = createFakeSpawn()
-  const jobs = new JobManager({ spawnFn })
+  const { spawnFn: spawnNpmFn, calls: npmCalls } = createFakeSpawn()
+  const jobs = new JobManager({ spawnFn, spawnNpmFn })
   const fakeInventory = {
     env: { platform: "darwin", arch: "arm64", hostname: "Test-Mac", installed: true, version: "7.0.0", prefix: "/opt/homebrew" },
+    npm: { installed: true, version: "12.0.0", packages: [{ name: "agy-byom", version: "1.5.11", kind: "npm" }] },
     taps: ["homebrew/services"],
     formulae: [
       { name: "git", shortName: "git", tap: "homebrew/core", desc: "Git VCS", version: "2.48.0", latestVersion: "2.48.0", outdated: false, installedOnRequest: true, isLeaf: true, kind: "formula" },
@@ -85,12 +87,13 @@ test("HTTP service serves UI with macOS Wails frame-ancestors CSP and JSON/SSE e
       { name: "raycast", shortName: "raycast", displayName: "Raycast", tap: "homebrew/cask", desc: "Launcher", version: "1.90.0", latestVersion: "1.90.0", outdated: false, kind: "cask" },
     ],
     leaves: ["git"],
-    summary: { taps: 1, formulae: 1, leaves: 1, casks: 1, outdated: 0 },
+    summary: { taps: 1, formulae: 1, leaves: 1, casks: 1, npm: 1, outdated: 0 },
   }
 
   const { handler } = createBrewServer({
     getInventoryFn: async () => fakeInventory,
     searchFn: async (q) => ({ formulae: [`${q}-cli`], casks: [`${q}-app`] }),
+    searchNpmFn: async (q) => [{ name: `${q}-pkg`, version: "1.0.0", desc: "npm pkg" }],
     jobs,
   })
 
@@ -179,12 +182,24 @@ test("HTTP service serves UI with macOS Wails frame-ancestors CSP and JSON/SSE e
     url: "/api/autosync/check",
     body: {
       options: {
-        manifest: { formulae: ["git", "fd"], casks: ["raycast", "orbstack"] },
+        manifest: { formulae: ["git", "fd"], casks: ["raycast", "orbstack"], npm: ["agy-byom", "tsx"] },
       },
     },
   })
   assert.equal(autoOn.status, 202)
   const autoJson = autoOn.json()
   assert.equal(autoJson.triggered, true)
-  assert.deepEqual(autoJson.plan, { taps: [], formulae: ["fd"], casks: ["orbstack"] })
+  assert.deepEqual(autoJson.plan, { taps: [], formulae: ["fd"], casks: ["orbstack"], npm: ["tsx"] })
+
+  // 6. Schedule API lists tasks and triggers npmUpgrade on demand
+  const schedRes = await invoke(handler, { method: "GET", url: "/api/schedule" })
+  assert.equal(schedRes.status, 200)
+  assert.equal(schedRes.json().tasks.length, 4)
+
+  const runSched = await invoke(handler, { method: "POST", url: "/api/schedule/run", body: { task: "npmUpgrade" } })
+  assert.equal(runSched.status, 202)
+  assert.equal(runSched.json().triggered, true)
+  const npmStream = await invoke(handler, { method: "GET", url: `/api/jobs/${runSched.json().job.id}/stream` })
+  assert.match(npmStream.text, /event: done/)
+  assert.ok(npmCalls.some((a) => a.join(" ") === "update -g"))
 })

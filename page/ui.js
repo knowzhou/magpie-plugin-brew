@@ -144,6 +144,7 @@
       tabSync: "Sync",
       tabInstalled: "Installed",
       tabSearch: "Search & Install",
+      tabSchedule: "Schedule",
       tabBrewfile: "Brewfile",
       manifestTitle: "Magpie Synced Brew Manifest",
       pullMissing: "Install Missing",
@@ -156,6 +157,7 @@
       taps: "Taps",
       formulae: "Formulae",
       casks: "Casks",
+      npmGlobal: "npm (-g)",
       all: "All",
       outdated: "Outdated",
       search: "Search",
@@ -169,14 +171,30 @@
       close: "Close",
       tileFormulae: "Formulae",
       tileCasks: "Casks",
-      tileTaps: "Taps",
+      tileTaps: "Taps / npm",
       tileSync: "Sync Status",
       inSync: "In Sync",
       needsSync: (m, e) => `${m} missing · ${e} local-only`,
       leavesSub: (l, t) => `${l} leaves / ${t} total`,
+      tapsNpmSub: (t, n) => `${t} taps · ${n} npm -g`,
       outdatedSub: (n) => n > 0 ? `${n} outdated` : "All up to date",
-      manifestEmpty: "No synced manifest yet. Click \"Merge Local → Manifest\" or \"Overwrite Manifest\" to save this Mac's Homebrew packages into Magpie Sync.",
-      manifestInfo: (by, at, t, f, c) => `Last updated${by ? ` on ${by}` : ""}${at ? ` at ${at}` : ""} · ${t} taps, ${f} formulae, ${c} casks`,
+      manifestEmpty: "No synced manifest yet. Click \"Merge Local → Manifest\" or \"Overwrite Manifest\" to save this Mac's packages into Magpie Sync.",
+      manifestInfo: (by, at, t, f, c, n) => `Last updated${by ? ` on ${by}` : ""}${at ? ` at ${at}` : ""} · ${t} taps, ${f} formulae, ${c} casks, ${n} npm`,
+      scheduleTitle: "Scheduled Tasks",
+      scheduleHint: "Run periodic Homebrew & npm maintenance automatically while Magpie is running. Schedule settings sync across Macs.",
+      schedEnabled: "Enable scheduled tasks",
+      taskSyncMissing: "Sync missing packages",
+      taskBrewUpdate: "brew update",
+      taskBrewUpgrade: "brew upgrade",
+      taskNpmUpgrade: "npm update -g",
+      schedFormulaeOnly: "Formulae only (skip GUI casks)",
+      off: "Off",
+      every1h: "Every 1 hour",
+      every6h: "Every 6 hours",
+      every24h: "Daily",
+      every7d: "Weekly",
+      runNow: "Run Now",
+      schedLine: (last, next, status) => `${last ? `Last: ${last}` : "Never run"}${next ? ` · Next: ${next}` : ""}${status && status !== "idle" ? ` (${status})` : ""}`,
       missingTitle: (n) => `Missing on This Mac (${n})`,
       extraTitle: (n) => `Only on This Mac (${n})`,
       syncedTitle: (n) => `Synced (${n})`,
@@ -211,6 +229,7 @@
       tabSync: "同步",
       tabInstalled: "已安装",
       tabSearch: "搜索安装",
+      tabSchedule: "定时任务",
       tabBrewfile: "Brewfile",
       manifestTitle: "Magpie 同步清单",
       pullMissing: "一键安装缺失包",
@@ -223,6 +242,7 @@
       taps: "Taps",
       formulae: "Formulae",
       casks: "Casks",
+      npmGlobal: "npm (-g)",
       all: "全部",
       outdated: "可更新",
       search: "搜索",
@@ -236,14 +256,30 @@
       close: "关闭",
       tileFormulae: "Formulae",
       tileCasks: "Casks (应用)",
-      tileTaps: "Taps (源)",
+      tileTaps: "Taps / npm",
       tileSync: "同步状态",
       inSync: "已同步",
       needsSync: (m, e) => `缺失 ${m} · 仅本机 ${e}`,
       leavesSub: (l, t) => `顶层 ${l} / 共 ${t}`,
+      tapsNpmSub: (t, n) => `${t} taps · ${n} 个 npm 全局包`,
       outdatedSub: (n) => n > 0 ? `${n} 个可更新` : "均为最新",
       manifestEmpty: "尚未创建同步清单。点击「合并本机 → 清单」或「用本机覆盖清单」，即可通过 Magpie 同步到你的其他 Mac。",
-      manifestInfo: (by, at, t, f, c) => `上次更新${by ? `于 ${by}` : ""}${at ? ` (${at})` : ""} · ${t} taps, ${f} formulae, ${c} casks`,
+      manifestInfo: (by, at, t, f, c, n) => `上次更新${by ? `于 ${by}` : ""}${at ? ` (${at})` : ""} · ${t} taps, ${f} formulae, ${c} casks, ${n} npm`,
+      scheduleTitle: "定时任务",
+      scheduleHint: "Magpie 运行期间自动按周期执行 Homebrew 与 npm 全局包维护；定时配置同样会随 Magpie 同步到所有 Mac。",
+      schedEnabled: "启用定时任务",
+      taskSyncMissing: "自动同步安装缺失包",
+      taskBrewUpdate: "brew update（刷新索引）",
+      taskBrewUpgrade: "brew upgrade（自动升级）",
+      taskNpmUpgrade: "npm update -g（全局包更新）",
+      schedFormulaeOnly: "仅升级 Formula（跳过 GUI Cask）",
+      off: "关闭",
+      every1h: "每 1 小时",
+      every6h: "每 6 小时",
+      every24h: "每天",
+      every7d: "每周",
+      runNow: "立即执行",
+      schedLine: (last, next, status) => `${last ? `上次: ${last}` : "尚未运行"}${next ? ` · 下次: ${next}` : ""}${status && status !== "idle" ? ` (${status})` : ""}`,
       missingTitle: (n) => `本机缺失，待安装 (${n})`,
       extraTitle: (n) => `仅本机存在，未入清单 (${n})`,
       syncedTitle: (n) => `已同步 (${n})`,
@@ -278,6 +314,7 @@
       tabSync: "同步",
       tabInstalled: "已安裝",
       tabSearch: "搜尋安裝",
+      tabSchedule: "排程任務",
       tabBrewfile: "Brewfile",
       manifestTitle: "Magpie 同步清單",
       pullMissing: "一鍵安裝缺少套件",
@@ -290,6 +327,7 @@
       taps: "Taps",
       formulae: "Formulae",
       casks: "Casks",
+      npmGlobal: "npm (-g)",
       all: "全部",
       outdated: "可更新",
       search: "搜尋",
@@ -303,14 +341,30 @@
       close: "關閉",
       tileFormulae: "Formulae",
       tileCasks: "Casks (應用程式)",
-      tileTaps: "Taps (來源)",
+      tileTaps: "Taps / npm",
       tileSync: "同步狀態",
       inSync: "已同步",
       needsSync: (m, e) => `缺少 ${m} · 僅本機 ${e}`,
       leavesSub: (l, t) => `頂層 ${l} / 共 ${t}`,
+      tapsNpmSub: (t, n) => `${t} taps · ${n} 個 npm 全域套件`,
       outdatedSub: (n) => n > 0 ? `${n} 個可更新` : "皆為最新",
       manifestEmpty: "尚未建立同步清單。點擊「合併本機 → 清單」或「以本機覆蓋清單」，即可透過 Magpie 同步到你的其他 Mac。",
-      manifestInfo: (by, at, t, f, c) => `上次更新${by ? `於 ${by}` : ""}${at ? ` (${at})` : ""} · ${t} taps, ${f} formulae, ${c} casks`,
+      manifestInfo: (by, at, t, f, c, n) => `上次更新${by ? `於 ${by}` : ""}${at ? ` (${at})` : ""} · ${t} taps, ${f} formulae, ${c} casks, ${n} npm`,
+      scheduleTitle: "排程任務",
+      scheduleHint: "Magpie 執行期間自動依週期維護 Homebrew 與 npm 全域套件；排程設定會隨 Magpie 同步到所有 Mac。",
+      schedEnabled: "啟用排程任務",
+      taskSyncMissing: "自動同步安裝缺少套件",
+      taskBrewUpdate: "brew update（重新整理索引）",
+      taskBrewUpgrade: "brew upgrade（自動升級）",
+      taskNpmUpgrade: "npm update -g（全域套件更新）",
+      schedFormulaeOnly: "僅升級 Formula（略過 GUI Cask）",
+      off: "關閉",
+      every1h: "每 1 小時",
+      every6h: "每 6 小時",
+      every24h: "每天",
+      every7d: "每週",
+      runNow: "立即執行",
+      schedLine: (last, next, status) => `${last ? `上次: ${last}` : "尚未執行"}${next ? ` · 下次: ${next}` : ""}${status && status !== "idle" ? ` (${status})` : ""}`,
       missingTitle: (n) => `本機缺少，待安裝 (${n})`,
       extraTitle: (n) => `僅本機存在，未入清單 (${n})`,
       syncedTitle: (n) => `已同步 (${n})`,
@@ -345,6 +399,7 @@
       tabSync: "同期",
       tabInstalled: "インストール済み",
       tabSearch: "検索して導入",
+      tabSchedule: "スケジュール",
       tabBrewfile: "Brewfile",
       manifestTitle: "Magpie 同期マニフェスト",
       pullMissing: "未インストールを一括導入",
@@ -357,6 +412,7 @@
       taps: "Taps",
       formulae: "Formulae",
       casks: "Casks",
+      npmGlobal: "npm (-g)",
       all: "すべて",
       outdated: "更新あり",
       search: "検索",
@@ -370,14 +426,30 @@
       close: "閉じる",
       tileFormulae: "Formulae",
       tileCasks: "Casks (アプリ)",
-      tileTaps: "Taps",
+      tileTaps: "Taps / npm",
       tileSync: "同期状態",
       inSync: "同期済み",
       needsSync: (m, e) => `未導入 ${m} · ローカルのみ ${e}`,
       leavesSub: (l, t) => `Leaves ${l} / 合計 ${t}`,
+      tapsNpmSub: (t, n) => `${t} taps · ${n} npm -g`,
       outdatedSub: (n) => n > 0 ? `${n} 件の更新あり` : "すべて最新",
       manifestEmpty: "同期マニフェストはまだありません。「ローカル → マニフェストへマージ」または「ローカルで上書き」をクリックして Magpie 同期へ保存してください。",
-      manifestInfo: (by, at, t, f, c) => `最終更新${by ? ` (${by})` : ""}${at ? ` ${at}` : ""} · ${t} taps, ${f} formulae, ${c} casks`,
+      manifestInfo: (by, at, t, f, c, n) => `最終更新${by ? ` (${by})` : ""}${at ? ` ${at}` : ""} · ${t} taps, ${f} formulae, ${c} casks, ${n} npm`,
+      scheduleTitle: "定期タスク",
+      scheduleHint: "Magpie 実行中に Homebrew と npm グローバルパッケージを自動メンテナンスします。設定は Mac 間で同期されます。",
+      schedEnabled: "定期タスクを有効にする",
+      taskSyncMissing: "未インストールを自動同期",
+      taskBrewUpdate: "brew update（インデックス更新）",
+      taskBrewUpgrade: "brew upgrade（自動アップグレード）",
+      taskNpmUpgrade: "npm update -g（グローバル更新）",
+      schedFormulaeOnly: "Formula のみ（GUI Cask を除外）",
+      off: "オフ",
+      every1h: "1 時間ごと",
+      every6h: "6 時間ごと",
+      every24h: "毎日",
+      every7d: "毎週",
+      runNow: "今すぐ実行",
+      schedLine: (last, next, status) => `${last ? `前回: ${last}` : "未実行"}${next ? ` · 次回: ${next}` : ""}${status && status !== "idle" ? ` (${status})` : ""}`,
       missingTitle: (n) => `この Mac に未インストール (${n})`,
       extraTitle: (n) => `この Mac のみに存在 (${n})`,
       syncedTitle: (n) => `同期済み (${n})`,
@@ -426,6 +498,7 @@
     options: null,
     inventory: null,
     diff: null,
+    scheduleStatus: null,
     selectedMissing: new Set(), // "tap:name" | "formula:name" | "cask:name"
     activeJobId: null,
     eventSource: null,
@@ -477,9 +550,10 @@
 
     const env = inv.env || {}
     $("hostBadge").textContent = env.hostname || "macOS"
+    const npmVer = inv.npm?.installed ? ` · npm ${inv.npm.version || ""}` : ""
     $("subtitle").textContent = env.installed
-      ? `Homebrew ${env.version || ""} · ${env.prefix || ""} · ${env.platform}/${env.arch}`
-      : `${env.platform || ""}/${env.arch || ""}`
+      ? `Homebrew ${env.version || ""}${npmVer} · ${env.prefix || ""} · ${env.platform}/${env.arch}`
+      : `${env.platform || ""}/${env.arch || ""}${npmVer}`
 
     const warn = $("envWarning")
     if (!env.installed) {
@@ -498,7 +572,7 @@
     const tiles = [
       { k: t.tileFormulae, v: String(inv.summary?.leaves ?? 0), s: t.leavesSub(inv.summary?.leaves ?? 0, inv.summary?.formulae ?? 0) },
       { k: t.tileCasks, v: String(inv.summary?.casks ?? 0), s: t.outdatedSub(inv.casks?.filter((c) => c.outdated).length || 0) },
-      { k: t.tileTaps, v: String(inv.summary?.taps ?? 0), s: env.prefix || "" },
+      { k: t.tileTaps, v: String((inv.summary?.taps ?? 0) + (inv.summary?.npm ?? 0)), s: t.tapsNpmSub(inv.summary?.taps ?? 0, inv.summary?.npm ?? 0) },
       {
         k: t.tileSync,
         v: diffSum.inSync ? t.inSync : `${diffSum.missingCount + diffSum.extraCount}`,
@@ -525,9 +599,10 @@
     if (!opts || !diff) return
 
     const m = opts.manifest
-    const hasManifest = m.taps.length + m.formulae.length + m.casks.length > 0
+    const npmLen = m.npm?.length || 0
+    const hasManifest = m.taps.length + m.formulae.length + m.casks.length + npmLen > 0
     $("manifestMeta").textContent = hasManifest
-      ? t.manifestInfo(m.updatedBy, formatTime(m.updatedAt), m.taps.length, m.formulae.length, m.casks.length)
+      ? t.manifestInfo(m.updatedBy, formatTime(m.updatedAt), m.taps.length, m.formulae.length, m.casks.length, npmLen)
       : t.manifestEmpty
 
     $("prefAutoInstall").checked = opts.settings.autoInstallMissing
@@ -536,26 +611,31 @@
     $("prefTaps").checked = opts.settings.includeTaps
     $("prefFormulae").checked = opts.settings.includeFormulae
     $("prefCasks").checked = opts.settings.includeCasks
+    $("prefNpm").checked = opts.settings.includeNpm !== false
 
     const missingItems = [
       ...diff.taps.missing.map((name) => ({ kind: "tap", name })),
       ...diff.formulae.missing.map((name) => ({ kind: "formula", name })),
       ...diff.casks.missing.map((name) => ({ kind: "cask", name })),
+      ...(diff.npm?.missing || []).map((name) => ({ kind: "npm", name })),
     ]
     const extraItems = [
       ...diff.taps.extra.map((name) => ({ kind: "tap", name })),
       ...diff.formulae.extra.map((name) => ({ kind: "formula", name })),
       ...diff.casks.extra.map((name) => ({ kind: "cask", name })),
+      ...(diff.npm?.extra || []).map((name) => ({ kind: "npm", name })),
     ]
     const syncedItems = [
       ...diff.taps.synced.map((name) => ({ kind: "tap", name })),
       ...diff.formulae.synced.map((name) => ({ kind: "formula", name })),
       ...diff.casks.synced.map((name) => ({ kind: "cask", name })),
+      ...(diff.npm?.synced || []).map((name) => ({ kind: "npm", name })),
     ]
     const ignoredItems = [
       ...opts.ignore.taps.map((name) => ({ kind: "tap", name })),
       ...opts.ignore.formulae.map((name) => ({ kind: "formula", name })),
       ...opts.ignore.casks.map((name) => ({ kind: "cask", name })),
+      ...(opts.ignore.npm || []).map((name) => ({ kind: "npm", name })),
     ]
 
     // Keep selectedMissing in sync with current missing items
@@ -692,6 +772,7 @@
       tap: new Set(opts.manifest.taps),
       formula: new Set(opts.manifest.formulae),
       cask: new Set(opts.manifest.casks),
+      npm: new Set(opts.manifest.npm || []),
     }
 
     const q = state.filterText.trim().toLowerCase()
@@ -716,6 +797,11 @@
     if (k === "all" || k === "tap") {
       for (const tap of inv.taps) {
         rows.push({ kind: "tap", name: tap, version: "", latest: "", outdated: false, desc: "" })
+      }
+    }
+    if (k === "all" || k === "npm") {
+      for (const pkg of inv.npm?.packages || []) {
+        rows.push({ kind: "npm", name: pkg.name, version: pkg.version, latest: "", outdated: false, desc: "" })
       }
     }
 
@@ -777,10 +863,10 @@
 
       const acts = document.createElement("div")
       acts.className = "btn-row"
-      if (r.outdated) {
+      if (r.outdated || r.kind === "npm") {
         const up = document.createElement("button")
         up.type = "button"
-        up.className = "btn small primary"
+        up.className = r.outdated ? "btn small primary" : "btn small"
         up.textContent = t.upgrade
         up.onclick = () => runJob("/api/upgrade", { packages: [r.name], kind: r.kind })
         acts.append(up)
@@ -805,11 +891,32 @@
     }))
   }
 
+  function renderScheduleTab() {
+    const t = L()
+    const sched = state.options?.schedule
+    if (!sched) return
+    $("schedEnabled").checked = sched.enabled !== false
+    $("schedSyncMissing").value = String(sched.syncMissingHours ?? 6)
+    $("schedBrewUpdate").value = String(sched.brewUpdateHours ?? 24)
+    $("schedBrewUpgrade").value = String(sched.brewUpgradeHours ?? 0)
+    $("schedFormulaeOnly").checked = sched.upgradeFormulaeOnly !== false
+    $("schedNpmUpgrade").value = String(sched.npmUpgradeHours ?? 0)
+
+    const tasks = state.scheduleStatus?.tasks || []
+    for (const task of tasks) {
+      const el = $(`schedStatus-${task.id}`)
+      if (el) {
+        el.textContent = t.schedLine(formatTime(task.lastRunAt), formatTime(task.nextRunAt), task.lastStatus)
+      }
+    }
+  }
+
   function renderAll() {
     applyStaticWords()
     renderHeaderAndTiles()
     renderSyncTab()
     renderInstalledTab()
+    renderScheduleTab()
   }
 
   async function maybeAutoPushNew() {
@@ -820,7 +927,7 @@
     const extraCount = diff.summary?.extraCount || 0
     if (extraCount === 0) return
 
-    const extraKey = JSON.stringify([diff.taps.extra, diff.formulae.extra, diff.casks.extra])
+    const extraKey = JSON.stringify([diff.taps.extra, diff.formulae.extra, diff.casks.extra, diff.npm?.extra || []])
     if (state.lastAutoPushKey === extraKey) return
     state.lastAutoPushKey = extraKey
     state.autoPushing = true
@@ -874,7 +981,10 @@
   }
 
   function keyForKind(kind) {
-    return kind === "tap" ? "taps" : kind === "cask" ? "casks" : "formulae"
+    if (kind === "tap") return "taps"
+    if (kind === "cask") return "casks"
+    if (kind === "npm") return "npm"
+    return "formulae"
   }
 
   async function mutateManifest(kind, name, add) {
@@ -892,7 +1002,9 @@
           ? (state.inventory?.taps || []).includes(name)
           : kind === "cask"
             ? (state.inventory?.casks || []).some((c) => c.name === name)
-            : (state.inventory?.formulae || []).some((f) => f.name === name)
+            : kind === "npm"
+              ? (state.inventory?.npm?.packages || []).some((p) => p.name === name)
+              : (state.inventory?.formulae || []).some((f) => f.name === name)
         if (localInstalled) {
           const ig = new Set(next.ignore[key])
           ig.add(name)
@@ -999,8 +1111,11 @@
     if (!tab || tab === state.tab) return
     state.tab = tab
     $("mainTabs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)))
-    for (const id of ["sync", "installed", "search", "brewfile"]) {
+    for (const id of ["sync", "installed", "search", "schedule", "brewfile"]) {
       $(`panel-${id}`).hidden = id !== tab
+    }
+    if (tab === "schedule") {
+      api("./api/schedule").then((s) => { state.scheduleStatus = s; renderScheduleTab() }).catch(() => {})
     }
     if (tab === "brewfile" && !$("brewfileText").value.trim()) {
       generateBrewfile("manifest")
@@ -1014,7 +1129,7 @@
   $("btnPullMissing").onclick = () => {
     const diff = state.diff
     if (!diff) return
-    let taps = [], formulae = [], casks = []
+    let taps = [], formulae = [], casks = [], npm = []
     if (state.selectedMissing.size > 0) {
       for (const key of state.selectedMissing) {
         const idx = key.indexOf(":")
@@ -1022,14 +1137,16 @@
         const name = key.slice(idx + 1)
         if (kind === "tap") taps.push(name)
         else if (kind === "cask") casks.push(name)
+        else if (kind === "npm") npm.push(name)
         else formulae.push(name)
       }
     } else {
       taps = diff.taps.missing
       formulae = diff.formulae.missing
       casks = diff.casks.missing
+      npm = diff.npm?.missing || []
     }
-    runJob("./api/sync/apply", { taps, formulae, casks })
+    runJob("./api/sync/apply", { taps, formulae, casks, npm })
   }
 
   $("btnPushMerge").onclick = async () => {
@@ -1067,6 +1184,7 @@
       includeTaps: $("prefTaps").checked,
       includeFormulae: $("prefFormulae").checked,
       includeCasks: $("prefCasks").checked,
+      includeNpm: $("prefNpm").checked,
     }
     state.lastAutoPushKey = ""
     await saveOptions(next)
@@ -1088,16 +1206,47 @@
     renderInstalledTab()
   })
 
+  async function saveSchedule() {
+    if (!state.options) return
+    const next = structuredClone(state.options)
+    next.schedule = {
+      enabled: $("schedEnabled").checked,
+      syncMissingHours: Number($("schedSyncMissing").value) || 0,
+      brewUpdateHours: Number($("schedBrewUpdate").value) || 0,
+      brewUpgradeHours: Number($("schedBrewUpgrade").value) || 0,
+      upgradeFormulaeOnly: $("schedFormulaeOnly").checked,
+      npmUpgradeHours: Number($("schedNpmUpgrade").value) || 0,
+    }
+    await saveOptions(next)
+    api("./api/schedule").then((s) => { state.scheduleStatus = s; renderScheduleTab() }).catch(() => {})
+  }
+
+  $("schedEnabled").addEventListener("change", saveSchedule)
+  $("schedForm").addEventListener("change", saveSchedule)
+  $("schedForm").addEventListener("click", async (e) => {
+    const task = e.target.closest("button[data-run-task]")?.dataset.runTask
+    if (!task) return
+    try {
+      const res = await api("./api/schedule/run", { method: "POST", body: { task } })
+      if (res.schedule) { state.scheduleStatus = res.schedule; renderScheduleTab() }
+      if (res.triggered && res.job) watchJob(res.job)
+    } catch (err) {
+      showError(String(err?.message || err))
+    }
+  })
+
   $("searchForm").addEventListener("submit", async (e) => {
     e.preventDefault()
     const q = $("searchInput").value.trim()
     if (!q) return
+    const scope = $("searchScope").value || "all"
     const box = $("searchResults")
     box.innerHTML = `<p class="empty">${L().searching}</p>`
     try {
-      const res = await api(`./api/search?q=${encodeURIComponent(q)}`)
+      const res = await api(`./api/search?q=${encodeURIComponent(q)}&scope=${encodeURIComponent(scope)}`)
       const installedF = new Set((state.inventory?.formulae || []).map((x) => x.name))
       const installedC = new Set((state.inventory?.casks || []).map((x) => x.name))
+      const installedN = new Set((state.inventory?.npm?.packages || []).map((x) => x.name))
       box.replaceChildren()
       const makeCol = (title, kind, list, installedSet) => {
         const card = document.createElement("div")
@@ -1113,12 +1262,14 @@
         } else {
           const ul = document.createElement("ul")
           ul.className = "diff-list"
-          for (const name of list) {
+          for (const item of list) {
+            const name = typeof item === "string" ? item : item.name
             const li = document.createElement("li")
             li.className = "diff-row"
             const span = document.createElement("span")
             span.className = "pkg-name"
             span.textContent = name
+            if (typeof item === "object" && item.desc) span.title = item.desc
             const btn = document.createElement("button")
             btn.type = "button"
             if (installedSet.has(name)) {
@@ -1137,8 +1288,13 @@
         }
         box.append(card)
       }
-      makeCol(L().formulae, "formula", res.formulae || [], installedF)
-      makeCol(L().casks, "cask", res.casks || [], installedC)
+      if (scope !== "npm") {
+        makeCol(L().formulae, "formula", res.formulae || [], installedF)
+        makeCol(L().casks, "cask", res.casks || [], installedC)
+      }
+      if (scope !== "brew") {
+        makeCol(L().npmGlobal, "npm", res.npm || [], installedN)
+      }
     } catch (err) {
       box.innerHTML = `<p class="empty">${String(err?.message || err)}</p>`
     }

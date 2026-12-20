@@ -248,7 +248,7 @@
     const stats = [
       [t.formulae, `${inv.summary?.leaves ?? 0} / ${inv.summary?.formulae ?? 0}`],
       [t.casks, String(inv.summary?.casks ?? 0)],
-      [t.taps, String(inv.summary?.taps ?? 0)],
+      ["npm (-g)", String(inv.summary?.npm ?? 0)],
       [t.outdated, String(outdated)],
     ]
     $("pStats").replaceChildren(...stats.map(([k, v]) => {
@@ -270,7 +270,7 @@
     const extraCount = diff.summary?.extraCount || 0
     if (extraCount === 0) return
 
-    const extraKey = JSON.stringify([diff.taps.extra, diff.formulae.extra, diff.casks.extra])
+    const extraKey = JSON.stringify([diff.taps.extra, diff.formulae.extra, diff.casks.extra, diff.npm?.extra || []])
     if (state.lastAutoPushKey === extraKey) return
     state.lastAutoPushKey = extraKey
     state.autoPushing = true
@@ -354,7 +354,7 @@
     try {
       const { job } = await api("./api/sync/apply", {
         method: "POST",
-        body: { taps: d.taps.missing, formulae: d.formulae.missing, casks: d.casks.missing },
+        body: { taps: d.taps.missing, formulae: d.formulae.missing, casks: d.casks.missing, npm: d.npm?.missing || [] },
       })
       watchJob(job)
     } catch (err) {

@@ -11,6 +11,7 @@ import {
   runBrew,
   searchPackages,
 } from "./lib/brew.mjs"
+import { assertValidNpmNames, runNpm, searchNpmPackages } from "./lib/npm.mjs"
 import { createBrewServer, startListeningInBackground } from "./lib/server.mjs"
 import {
   buildManifest,
@@ -21,6 +22,7 @@ import {
 } from "./lib/sync.mjs"
 
 let stopActiveServer = null
+let activeScheduler = null
 let autoSyncTimer = null
 
 const AUTO_SYNC_DELAY_MS = 5_000
@@ -29,6 +31,10 @@ function startPageService(opts) {
   if (autoSyncTimer) {
     clearTimeout(autoSyncTimer)
     autoSyncTimer = null
+  }
+  if (activeScheduler) {
+    activeScheduler.stop()
+    activeScheduler = null
   }
   if (stopActiveServer) {
     stopActiveServer()
@@ -39,10 +45,12 @@ function startPageService(opts) {
     ? opts.port
     : (Number.isInteger(envPort) && envPort > 0 ? envPort : DEFAULT_PORT)
 
-  const { server, runAutoInstallCheck } = createBrewServer({
+  const { server, scheduler, runAutoInstallCheck } = createBrewServer({
     getInitialOptions: () => opts,
   })
   stopActiveServer = startListeningInBackground(server, port)
+  activeScheduler = scheduler
+  scheduler.configure(opts.schedule, { startTimers: process.env.MAGPIE_BREW_NO_AUTO_INSTALL !== "1" })
 
   // Auto-install missing packages after a short delay (unref'd so short-lived CLI/test processes exit cleanly)
   if (opts.settings.autoInstallMissing && process.env.MAGPIE_BREW_NO_AUTO_INSTALL !== "1") {
@@ -58,6 +66,10 @@ function startPageService(opts) {
       clearTimeout(autoSyncTimer)
       autoSyncTimer = null
     }
+    if (activeScheduler) {
+      activeScheduler.stop()
+      activeScheduler = null
+    }
     if (stopActiveServer) {
       stopActiveServer()
       stopActiveServer = null
@@ -66,11 +78,12 @@ function startPageService(opts) {
   process.once("SIGTERM", shutdown)
   process.once("SIGINT", shutdown)
   process.once("beforeExit", shutdown)
+  return scheduler
 }
 
 export const BrewSync = async (_input, rawOptions) => {
   const opts = normalizeOptions(rawOptions)
-  startPageService(opts)
+  const scheduler = startPageService(opts)
 
   return {
     tool: {
@@ -94,21 +107,23 @@ export const BrewSync = async (_input, rawOptions) => {
               taps: opts.manifest.taps.length,
               formulae: opts.manifest.formulae.length,
               casks: opts.manifest.casks.length,
+              npm: opts.manifest.npm.length,
             },
             sync: diff.summary,
+            schedule: scheduler.status(),
           }
         },
       },
 
       list: {
         description:
-          "List locally installed Homebrew taps, formulae (top-level leaves or all), and casks, with optional search query or outdated-only filter.",
+          "List locally installed Homebrew taps, formulae (top-level leaves or all), casks, and global npm packages.",
         args: {
           type: "object",
           properties: {
             kind: {
               type: "string",
-              enum: ["all", "formula", "cask", "tap"],
+              enum: ["all", "formula", "cask", "tap", "npm"],
               description: "Which category to list (default: all)",
             },
             leavesOnly: {
@@ -127,7 +142,6 @@ export const BrewSync = async (_input, rawOptions) => {
         },
         async execute(args = {}) {
           const inv = await getLocalInventory()
-          if (!inv.env.installed) return { installed: false, error: "Homebrew is not installed" }
           const kind = args.kind || "all"
           const leavesOnly = args.leavesOnly !== false
           const outdatedOnly = Boolean(args.outdatedOnly)
@@ -163,21 +177,33 @@ export const BrewSync = async (_input, rawOptions) => {
               desc: c.desc,
             }))
           }
+          if (kind === "all" || kind === "npm") {
+            out.npm = (inv.npm?.packages || []).filter(filterPkg).map((p) => ({
+              name: p.name,
+              version: p.version,
+            }))
+          }
           return out
         },
       },
 
       search: {
-        description: "Search Homebrew for available formulae and casks by keyword.",
+        description: "Search Homebrew formulae/casks and/or npm packages by keyword.",
         args: {
           type: "object",
           properties: {
             query: { type: "string", description: "Package name or keyword to search" },
+            scope: { type: "string", enum: ["all", "brew", "npm"], description: "Registry to search (default: all)" },
           },
           required: ["query"],
         },
         async execute(args = {}) {
-          return searchPackages(args.query)
+          const scope = args.scope || "all"
+          const [brewRes, npmRes] = await Promise.all([
+            scope === "npm" ? Promise.resolve({ formulae: [], casks: [] }) : searchPackages(args.query).catch(() => ({ formulae: [], casks: [] })),
+            scope === "brew" ? Promise.resolve([]) : searchNpmPackages(args.query).catch(() => []),
+          ])
+          return { ...brewRes, npm: npmRes }
         },
       },
 
@@ -202,7 +228,7 @@ export const BrewSync = async (_input, rawOptions) => {
       },
 
       install: {
-        description: "Install one or more Homebrew formulae, casks, or taps on this Mac.",
+        description: "Install one or more Homebrew formulae, casks, taps, or global npm packages on this Mac.",
         args: {
           type: "object",
           properties: {
@@ -213,13 +239,18 @@ export const BrewSync = async (_input, rawOptions) => {
             },
             kind: {
               type: "string",
-              enum: ["formula", "cask", "tap"],
+              enum: ["formula", "cask", "tap", "npm"],
               description: "Package type (default: formula)",
             },
           },
           required: ["packages"],
         },
         async execute(args = {}) {
+          if (args.kind === "npm") {
+            const names = assertValidNpmNames(args.packages)
+            const r = await runNpm(["install", "-g", ...names], { timeout: 300_000 })
+            return { ok: true, kind: "npm", installed: names, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
+          }
           const kind = args.kind === "cask" ? "cask" : args.kind === "tap" ? "tap" : "formula"
           const names = assertValidNames(args.packages, kind === "tap" ? "tap" : "package")
           if (kind === "tap") {
@@ -237,7 +268,7 @@ export const BrewSync = async (_input, rawOptions) => {
       },
 
       uninstall: {
-        description: "Uninstall one or more Homebrew formulae, casks, or taps from this Mac.",
+        description: "Uninstall one or more Homebrew formulae, casks, taps, or global npm packages from this Mac.",
         args: {
           type: "object",
           properties: {
@@ -248,13 +279,18 @@ export const BrewSync = async (_input, rawOptions) => {
             },
             kind: {
               type: "string",
-              enum: ["formula", "cask", "tap"],
+              enum: ["formula", "cask", "tap", "npm"],
               description: "Package type (default: formula)",
             },
           },
           required: ["packages"],
         },
         async execute(args = {}) {
+          if (args.kind === "npm") {
+            const names = assertValidNpmNames(args.packages)
+            const r = await runNpm(["uninstall", "-g", ...names], { timeout: 180_000 })
+            return { ok: true, kind: "npm", removed: names, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
+          }
           const kind = args.kind === "cask" ? "cask" : args.kind === "tap" ? "tap" : "formula"
           const names = assertValidNames(args.packages, kind === "tap" ? "tap" : "package")
           if (kind === "tap") {
@@ -272,11 +308,11 @@ export const BrewSync = async (_input, rawOptions) => {
       },
 
       upgrade: {
-        description: "Upgrade specified Homebrew formulae/casks or all outdated packages.",
+        description: "Upgrade specified Homebrew formulae/casks, global npm packages, or all outdated packages.",
         args: {
           type: "object",
           properties: {
-            all: { type: "boolean", description: "Upgrade all outdated formulae and casks" },
+            all: { type: "boolean", description: "Upgrade all outdated packages" },
             packages: {
               type: "array",
               items: { type: "string" },
@@ -284,12 +320,21 @@ export const BrewSync = async (_input, rawOptions) => {
             },
             kind: {
               type: "string",
-              enum: ["formula", "cask"],
-              description: "Package type when upgrading specific packages (default: formula)",
+              enum: ["formula", "cask", "npm"],
+              description: "Package type (default: formula)",
             },
           },
         },
         async execute(args = {}) {
+          if (args.kind === "npm") {
+            if (args.all) {
+              const r = await runNpm(["update", "-g"], { timeout: 300_000 })
+              return { ok: true, kind: "npm", all: true, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
+            }
+            const names = assertValidNpmNames(args.packages)
+            const r = await runNpm(["install", "-g", ...names.map((n) => `${n}@latest`)], { timeout: 300_000 })
+            return { ok: true, kind: "npm", upgraded: names, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
+          }
           if (args.all) {
             const r = await runBrew(["upgrade"], { timeout: 540_000 })
             return { ok: true, all: true, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
@@ -303,7 +348,7 @@ export const BrewSync = async (_input, rawOptions) => {
 
       sync: {
         description:
-          "Sync Homebrew packages using the Magpie-synced manifest: 'pull' installs missing taps/formulae/casks onto this Mac, 'brewfile' exports a Brewfile from either local packages or the synced manifest.",
+          "Sync Homebrew and global npm packages using the Magpie-synced manifest: 'pull' installs missing taps/formulae/casks/npm onto this Mac, 'brewfile' exports a Brewfile.",
         args: {
           type: "object",
           properties: {
@@ -319,14 +364,13 @@ export const BrewSync = async (_input, rawOptions) => {
             },
             dryRun: {
               type: "boolean",
-              description: "For pull action: return what would be installed without running brew install",
+              description: "For pull action: return what would be installed without installing",
             },
           },
           required: ["action"],
         },
         async execute(args = {}) {
           const inv = await getLocalInventory()
-          if (!inv.env.installed) return { installed: false, error: "Homebrew is not installed" }
           const localLists = inventoryToSyncLists(inv, { leavesOnly: opts.settings.leavesOnly })
 
           if (args.action === "brewfile") {
@@ -338,12 +382,13 @@ export const BrewSync = async (_input, rawOptions) => {
 
           const diff = computeDiff(localLists, opts)
           const plan = {
-            taps: diff.taps.missing,
-            formulae: diff.formulae.missing,
-            casks: diff.casks.missing,
+            taps: inv.env.installed ? diff.taps.missing : [],
+            formulae: inv.env.installed ? diff.formulae.missing : [],
+            casks: inv.env.installed ? diff.casks.missing : [],
+            npm: inv.npm?.installed ? diff.npm.missing : [],
           }
-          if (args.dryRun || (plan.taps.length === 0 && plan.formulae.length === 0 && plan.casks.length === 0)) {
-            return { ok: true, dryRun: Boolean(args.dryRun), plan, installed: { taps: [], formulae: [], casks: [] } }
+          if (args.dryRun || (plan.taps.length + plan.formulae.length + plan.casks.length + plan.npm.length === 0)) {
+            return { ok: true, dryRun: Boolean(args.dryRun), plan, installed: { taps: [], formulae: [], casks: [], npm: [] } }
           }
 
           const outputs = []
@@ -353,13 +398,38 @@ export const BrewSync = async (_input, rawOptions) => {
           }
           if (plan.formulae.length > 0) {
             const r = await runBrew(["install", "--formula", ...plan.formulae], { timeout: 540_000 })
-            outputs.push({ step: `install formulae`, stdout: r.stdout.trim(), stderr: r.stderr.trim() })
+            outputs.push({ step: "install formulae", stdout: r.stdout.trim(), stderr: r.stderr.trim() })
           }
           if (plan.casks.length > 0) {
             const r = await runBrew(["install", "--cask", ...plan.casks], { timeout: 540_000 })
-            outputs.push({ step: `install casks`, stdout: r.stdout.trim(), stderr: r.stderr.trim() })
+            outputs.push({ step: "install casks", stdout: r.stdout.trim(), stderr: r.stderr.trim() })
+          }
+          if (plan.npm.length > 0) {
+            const r = await runNpm(["install", "-g", ...plan.npm], { timeout: 300_000 })
+            outputs.push({ step: "install npm", stdout: r.stdout.trim(), stderr: r.stderr.trim() })
           }
           return { ok: true, installed: plan, outputs }
+        },
+      },
+
+      schedule: {
+        description: "Inspect scheduled task status or trigger a scheduled task immediately (syncMissing, brewUpdate, brewUpgrade, npmUpgrade).",
+        args: {
+          type: "object",
+          properties: {
+            run: {
+              type: "string",
+              enum: ["syncMissing", "brewUpdate", "brewUpgrade", "npmUpgrade"],
+              description: "Optional task ID to trigger immediately",
+            },
+          },
+        },
+        async execute(args = {}) {
+          if (args.run) {
+            const result = await scheduler.runNow(args.run)
+            return { result, schedule: scheduler.status() }
+          }
+          return scheduler.status()
         },
       },
     },

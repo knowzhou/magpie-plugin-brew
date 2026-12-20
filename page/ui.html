@@ -34,6 +34,7 @@
     <button type="button" role="tab" data-tab="sync" aria-selected="true" data-t="tabSync">Sync</button>
     <button type="button" role="tab" data-tab="installed" aria-selected="false" data-t="tabInstalled">Installed</button>
     <button type="button" role="tab" data-tab="search" aria-selected="false" data-t="tabSearch">Search &amp; Install</button>
+    <button type="button" role="tab" data-tab="schedule" aria-selected="false" data-t="tabSchedule">Schedule</button>
     <button type="button" role="tab" data-tab="brewfile" aria-selected="false" data-t="tabBrewfile">Brewfile</button>
   </nav>
 
@@ -59,6 +60,7 @@
         <label class="chk"><input type="checkbox" id="prefTaps"><span data-t="taps">Taps</span></label>
         <label class="chk"><input type="checkbox" id="prefFormulae"><span data-t="formulae">Formulae</span></label>
         <label class="chk"><input type="checkbox" id="prefCasks"><span data-t="casks">Casks</span></label>
+        <label class="chk"><input type="checkbox" id="prefNpm"><span data-t="npmGlobal">npm (-g)</span></label>
       </div>
     </div>
 
@@ -73,6 +75,7 @@
         <button type="button" data-kind="formula" aria-selected="false" data-t="formulae">Formulae</button>
         <button type="button" data-kind="cask" aria-selected="false" data-t="casks">Casks</button>
         <button type="button" data-kind="tap" aria-selected="false" data-t="taps">Taps</button>
+        <button type="button" data-kind="npm" aria-selected="false" data-t="npmGlobal">npm (-g)</button>
         <button type="button" data-kind="outdated" aria-selected="false" data-t="outdated">Outdated</button>
       </div>
       <input type="search" class="input" id="installedSearch" placeholder="Filter packages…">
@@ -86,10 +89,93 @@
   <!-- TAB: SEARCH -->
   <section class="panel" id="panel-search" hidden>
     <form class="search-bar" id="searchForm">
-      <input type="search" class="input grow" id="searchInput" placeholder="Search Homebrew formulae & casks (e.g. ripgrep, raycast)…">
+      <select class="input select-sm" id="searchScope">
+        <option value="all" data-t="all">All</option>
+        <option value="brew">Homebrew</option>
+        <option value="npm">npm (-g)</option>
+      </select>
+      <input type="search" class="input grow" id="searchInput" placeholder="Search Homebrew & npm packages (e.g. ripgrep, raycast, typescript)…">
       <button type="submit" class="btn primary" id="btnDoSearch" data-t="search">Search</button>
     </form>
     <div class="search-results" id="searchResults"></div>
+  </section>
+
+  <!-- TAB: SCHEDULE -->
+  <section class="panel" id="panel-schedule" hidden>
+    <div class="card">
+      <div class="sync-head">
+        <div>
+          <h2 data-t="scheduleTitle">Scheduled Tasks</h2>
+          <p class="muted" data-t="scheduleHint">Run periodic Homebrew &amp; npm maintenance automatically while Magpie is running. Schedule settings sync across Macs.</p>
+        </div>
+        <label class="chk"><input type="checkbox" id="schedEnabled"><span data-t="schedEnabled">Enable scheduled tasks</span></label>
+      </div>
+
+      <div class="sched-grid" id="schedForm">
+        <div class="sched-row">
+          <div>
+            <strong data-t="taskSyncMissing">Sync missing packages</strong>
+            <div class="muted" id="schedStatus-syncMissing"></div>
+          </div>
+          <div class="btn-row">
+            <select class="input select-sm" id="schedSyncMissing">
+              <option value="0" data-t="off">Off</option>
+              <option value="1" data-t="every1h">Every 1 hour</option>
+              <option value="6" data-t="every6h">Every 6 hours</option>
+              <option value="24" data-t="every24h">Daily</option>
+            </select>
+            <button type="button" class="btn small" data-run-task="syncMissing" data-t="runNow">Run Now</button>
+          </div>
+        </div>
+
+        <div class="sched-row">
+          <div>
+            <strong data-t="taskBrewUpdate">brew update</strong>
+            <div class="muted" id="schedStatus-brewUpdate"></div>
+          </div>
+          <div class="btn-row">
+            <select class="input select-sm" id="schedBrewUpdate">
+              <option value="0" data-t="off">Off</option>
+              <option value="6" data-t="every6h">Every 6 hours</option>
+              <option value="24" data-t="every24h">Daily</option>
+              <option value="168" data-t="every7d">Weekly</option>
+            </select>
+            <button type="button" class="btn small" data-run-task="brewUpdate" data-t="runNow">Run Now</button>
+          </div>
+        </div>
+
+        <div class="sched-row">
+          <div>
+            <strong data-t="taskBrewUpgrade">brew upgrade</strong>
+            <label class="chk" style="margin-top:4px;"><input type="checkbox" id="schedFormulaeOnly"><span data-t="schedFormulaeOnly">Formulae only (skip GUI casks)</span></label>
+            <div class="muted" id="schedStatus-brewUpgrade"></div>
+          </div>
+          <div class="btn-row">
+            <select class="input select-sm" id="schedBrewUpgrade">
+              <option value="0" data-t="off">Off</option>
+              <option value="24" data-t="every24h">Daily</option>
+              <option value="168" data-t="every7d">Weekly</option>
+            </select>
+            <button type="button" class="btn small" data-run-task="brewUpgrade" data-t="runNow">Run Now</button>
+          </div>
+        </div>
+
+        <div class="sched-row">
+          <div>
+            <strong data-t="taskNpmUpgrade">npm update -g</strong>
+            <div class="muted" id="schedStatus-npmUpgrade"></div>
+          </div>
+          <div class="btn-row">
+            <select class="input select-sm" id="schedNpmUpgrade">
+              <option value="0" data-t="off">Off</option>
+              <option value="24" data-t="every24h">Daily</option>
+              <option value="168" data-t="every7d">Weekly</option>
+            </select>
+            <button type="button" class="btn small" data-run-task="npmUpgrade" data-t="runNow">Run Now</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- TAB: BREWFILE -->
