@@ -32,7 +32,7 @@ magpie plugin add /path/to/magpie-plugin-brew
 ### 从 GitHub 安装
 
 ```sh
-magpie plugin add github:<owner>/magpie-plugin-brew
+magpie plugin add github:knowzhou/magpie-plugin-brew#main
 ```
 
 安装完成后，在 Magpie 左侧边栏的 **插件 → Brew 同步**（`Brew Sync`）中即可打开页面。
