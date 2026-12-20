@@ -16,6 +16,8 @@
     activeJobId: null,
     es: null,
     toastTimer: null,
+    lastAutoPushKey: "",
+    autoPushing: false,
   }
 
   function postSize() {
@@ -110,6 +112,8 @@
       saved: "Saved to Magpie Sync manifest.",
       noBrew: "Homebrew not found on this machine.",
       autoInstall: "Auto-install missing",
+      autoPush: "Auto-add new",
+      autoAdded: (n) => `Auto-added ${n} new package(s) to manifest.`,
       hint: "Open Brew Sync in the sidebar for full package management & Brewfile.",
     },
     zh: {
@@ -128,6 +132,8 @@
       saved: "已保存到 Magpie 同步清单。",
       noBrew: "当前电脑未检测到 Homebrew。",
       autoInstall: "自动安装缺失包",
+      autoPush: "新装自动入清单",
+      autoAdded: (n) => `已自动将 ${n} 个新安装包加入同步清单。`,
       hint: "完整管理、搜索与 Brewfile 请打开左侧边栏「Brew 同步」页面。",
     },
     "zh-TW": {
@@ -146,6 +152,8 @@
       saved: "已儲存至 Magpie 同步清單。",
       noBrew: "目前電腦未偵測到 Homebrew。",
       autoInstall: "自動安裝缺少套件",
+      autoPush: "新裝自動入清單",
+      autoAdded: (n) => `已自動將 ${n} 個新安裝套件加入同步清單。`,
       hint: "完整管理、搜尋與 Brewfile 請開啟左側邊欄「Brew 同步」頁面。",
     },
     ja: {
@@ -164,6 +172,8 @@
       saved: "Magpie 同期マニフェストに保存しました。",
       noBrew: "この Mac に Homebrew が見つかりません。",
       autoInstall: "未導入を自動導入",
+      autoPush: "新規導入を自動追加",
+      autoAdded: (n) => `新規導入 ${n} 件を自動でマニフェストに追加しました。`,
       hint: "詳細な管理・検索・Brewfile はサイドバーの「Brew 同期」ページを開いてください。",
     },
   }
@@ -200,8 +210,10 @@
     $("pRefresh").textContent = t.refresh
     $("pJobCancel").textContent = t.cancel
     $("pAutoInstallLabel").textContent = t.autoInstall
+    $("pAutoPushLabel").textContent = t.autoPush
     if (state.options?.settings) {
       $("pAutoInstall").checked = state.options.settings.autoInstallMissing !== false
+      $("pAutoPush").checked = state.options.settings.autoPushNew !== false
     }
 
     const inv = state.inventory
@@ -250,6 +262,37 @@
     postSize()
   }
 
+  async function maybeAutoPushNew() {
+    const opts = state.options
+    const diff = state.diff
+    if (!opts?.settings?.autoPushNew || !diff || !state.inventory?.env?.installed) return
+    if (state.autoPushing || state.es) return
+    const extraCount = diff.summary?.extraCount || 0
+    if (extraCount === 0) return
+
+    const extraKey = JSON.stringify([diff.taps.extra, diff.formulae.extra, diff.casks.extra])
+    if (state.lastAutoPushKey === extraKey) return
+    state.lastAutoPushKey = extraKey
+    state.autoPushing = true
+    try {
+      const { manifest } = await api("./api/manifest/build", {
+        method: "POST",
+        body: { options: opts, mode: "merge" },
+      })
+      const next = { ...opts, manifest }
+      if (bridgeConnected) await callParent("options.set", { options: next })
+      const data = await api("./api/diff", { method: "POST", body: { options: next, refresh: false } })
+      state.inventory = data.inventory
+      state.diff = data.diff
+      state.options = data.options
+      render()
+      showToast(L().autoAdded(extraCount))
+    } catch {
+    } finally {
+      state.autoPushing = false
+    }
+  }
+
   async function load(refresh = false) {
     showErr("")
     try {
@@ -259,6 +302,7 @@
       state.diff = data.diff
       state.options = data.options
       render()
+      await maybeAutoPushNew()
     } catch (err) {
       showErr(String(err?.message || err))
     }
@@ -353,6 +397,15 @@
       const res = await api("./api/autosync/check", { method: "POST", body: { options: next } }).catch(() => null)
       if (res?.triggered && res.job) watchJob(res.job)
     }
+  })
+  $("pAutoPush").addEventListener("change", async () => {
+    if (!state.options) return
+    const next = structuredClone(state.options)
+    next.settings.autoPushNew = $("pAutoPush").checked
+    state.lastAutoPushKey = ""
+    if (bridgeConnected) await callParent("options.set", { options: next })
+    showToast(L().saved)
+    await load(false)
   })
 
   if (typeof ResizeObserver !== "undefined") {

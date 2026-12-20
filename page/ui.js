@@ -151,6 +151,7 @@
       pushMerge: "Merge Local → Manifest",
       pushReplace: "Overwrite Manifest",
       prefAutoInstall: "Auto-install missing packages",
+      prefAutoPush: "Auto-add newly installed packages",
       prefLeavesOnly: "Leaves only (top-level formulae)",
       taps: "Taps",
       formulae: "Formulae",
@@ -191,6 +192,7 @@
       noPackages: "No matching packages.",
       noBrew: "Homebrew was not found on this machine. Install Homebrew from https://brew.sh to manage and sync packages.",
       savedToast: "Saved to Magpie Sync manifest.",
+      autoAddedToast: (n) => `Auto-added ${n} newly installed package(s) to synced manifest.`,
       copiedToast: "Copied to clipboard.",
       importedToast: (n) => `Imported ${n} item(s) into synced manifest.`,
       confirmOverwrite: "Overwrite the synced manifest with this Mac's current Homebrew packages? Packages only on other Macs will be removed from the manifest.",
@@ -216,6 +218,7 @@
       pushMerge: "合并本机 → 清单",
       pushReplace: "用本机覆盖清单",
       prefAutoInstall: "自动安装缺失包",
+      prefAutoPush: "新安装自动加入清单",
       prefLeavesOnly: "仅同步顶层显式安装的 Formula（Leaves）",
       taps: "Taps",
       formulae: "Formulae",
@@ -256,6 +259,7 @@
       noPackages: "没有匹配的包。",
       noBrew: "当前电脑未检测到 Homebrew，请先安装 Homebrew (https://brew.sh)。",
       savedToast: "已保存到 Magpie 同步清单。",
+      autoAddedToast: (n) => `已自动将 ${n} 个新安装包加入同步清单。`,
       copiedToast: "已复制到剪贴板。",
       importedToast: (n) => `已导入 ${n} 项到同步清单。`,
       confirmOverwrite: "确定用当前 Mac 的 Homebrew 列表覆盖同步清单吗？其他 Mac 独有的包将从清单中移除。",
@@ -281,6 +285,7 @@
       pushMerge: "合併本機 → 清單",
       pushReplace: "以本機覆蓋清單",
       prefAutoInstall: "自動安裝缺少套件",
+      prefAutoPush: "新安裝自動加入清單",
       prefLeavesOnly: "僅同步頂層明確安裝的 Formula（Leaves）",
       taps: "Taps",
       formulae: "Formulae",
@@ -321,6 +326,7 @@
       noPackages: "沒有符合的套件。",
       noBrew: "目前電腦未偵測到 Homebrew，請先安裝 Homebrew (https://brew.sh)。",
       savedToast: "已儲存至 Magpie 同步清單。",
+      autoAddedToast: (n) => `已自動將 ${n} 個新安裝套件加入同步清單。`,
       copiedToast: "已複製到剪貼簿。",
       importedToast: (n) => `已匯入 ${n} 個項目至同步清單。`,
       confirmOverwrite: "確定以目前 Mac 的 Homebrew 清單覆蓋同步清單嗎？其他 Mac 獨有的套件將從清單中移除。",
@@ -346,6 +352,7 @@
       pushMerge: "ローカル → マニフェストへマージ",
       pushReplace: "ローカルで上書き",
       prefAutoInstall: "未インストールを自動導入",
+      prefAutoPush: "新規導入を自動でマニフェストへ追加",
       prefLeavesOnly: "トップレベルの Formula のみ同期（Leaves）",
       taps: "Taps",
       formulae: "Formulae",
@@ -386,6 +393,7 @@
       noPackages: "一致するパッケージがありません。",
       noBrew: "この Mac に Homebrew が見つかりません。https://brew.sh からインストールしてください。",
       savedToast: "Magpie 同期マニフェストに保存しました。",
+      autoAddedToast: (n) => `新規導入された ${n} 件を自動で同期マニフェストに追加しました。`,
       copiedToast: "クリップボードにコピーしました。",
       importedToast: (n) => `${n} 件を同期マニフェストに取り込みました。`,
       confirmOverwrite: "この Mac の Homebrew 一覧で同期マニフェストを上書きしますか？他の Mac にのみあるパッケージはマニフェストから削除されます。",
@@ -422,6 +430,8 @@
     activeJobId: null,
     eventSource: null,
     toastTimer: null,
+    lastAutoPushKey: "",
+    autoPushing: false,
   }
 
   function showError(msg) {
@@ -521,6 +531,7 @@
       : t.manifestEmpty
 
     $("prefAutoInstall").checked = opts.settings.autoInstallMissing
+    $("prefAutoPush").checked = opts.settings.autoPushNew
     $("prefLeavesOnly").checked = opts.settings.leavesOnly
     $("prefTaps").checked = opts.settings.includeTaps
     $("prefFormulae").checked = opts.settings.includeFormulae
@@ -801,8 +812,43 @@
     renderInstalledTab()
   }
 
+  async function maybeAutoPushNew() {
+    const opts = state.options
+    const diff = state.diff
+    if (!opts?.settings?.autoPushNew || !diff || !state.inventory?.env?.installed) return
+    if (state.autoPushing || state.eventSource) return
+    const extraCount = diff.summary?.extraCount || 0
+    if (extraCount === 0) return
+
+    const extraKey = JSON.stringify([diff.taps.extra, diff.formulae.extra, diff.casks.extra])
+    if (state.lastAutoPushKey === extraKey) return
+    state.lastAutoPushKey = extraKey
+    state.autoPushing = true
+    try {
+      const { manifest } = await api("./api/manifest/build", {
+        method: "POST",
+        body: { options: opts, mode: "merge" },
+      })
+      const nextOpts = { ...opts, manifest }
+      await writeOptions(nextOpts)
+      const data = await api("./api/diff", {
+        method: "POST",
+        body: { options: nextOpts, refresh: false },
+      })
+      state.inventory = data.inventory
+      state.diff = data.diff
+      state.options = data.options
+      renderAll()
+      showToast(L().autoAddedToast(extraCount))
+    } catch {
+      // keep UI usable; user can still click Merge manually
+    } finally {
+      state.autoPushing = false
+    }
+  }
+
   // --- Data loading & option persistence ---
-  async function loadAll({ refresh = false } = {}) {
+  async function loadAll({ refresh = false, autoPush = true } = {}) {
     showError("")
     try {
       const savedOpts = await readOptions()
@@ -814,6 +860,7 @@
       state.diff = data.diff
       state.options = data.options
       renderAll()
+      if (autoPush) await maybeAutoPushNew()
     } catch (err) {
       showError(String(err?.message || err))
     }
@@ -834,8 +881,25 @@
     const key = keyForKind(kind)
     const next = structuredClone(state.options)
     const set = new Set(next.manifest[key])
-    if (add) set.add(name)
-    else set.delete(name)
+    if (add) {
+      set.add(name)
+    } else {
+      set.delete(name)
+      // When autoPushNew is enabled and the package is installed locally, also ignore it
+      // so auto-add does not immediately re-add it on the next refresh.
+      if (next.settings?.autoPushNew) {
+        const localInstalled = kind === "tap"
+          ? (state.inventory?.taps || []).includes(name)
+          : kind === "cask"
+            ? (state.inventory?.casks || []).some((c) => c.name === name)
+            : (state.inventory?.formulae || []).some((f) => f.name === name)
+        if (localInstalled) {
+          const ig = new Set(next.ignore[key])
+          ig.add(name)
+          next.ignore[key] = [...ig].sort((a, b) => a.localeCompare(b))
+        }
+      }
+    }
     next.manifest[key] = [...set].sort((a, b) => a.localeCompare(b))
     next.manifest.updatedAt = new Date().toISOString()
     next.manifest.updatedBy = state.inventory?.env?.hostname || next.manifest.updatedBy
@@ -998,11 +1062,13 @@
     const next = structuredClone(state.options)
     next.settings = {
       autoInstallMissing: $("prefAutoInstall").checked,
+      autoPushNew: $("prefAutoPush").checked,
       leavesOnly: $("prefLeavesOnly").checked,
       includeTaps: $("prefTaps").checked,
       includeFormulae: $("prefFormulae").checked,
       includeCasks: $("prefCasks").checked,
     }
+    state.lastAutoPushKey = ""
     await saveOptions(next)
     if (!wasAuto && next.settings.autoInstallMissing) {
       const res = await api("./api/autosync/check", { method: "POST", body: { options: next } }).catch(() => null)
@@ -1153,5 +1219,11 @@
       const active = (jobs || []).find((j) => j.status === "running" || j.status === "queued")
       if (active) watchJob(active)
     } catch {}
+    // Periodically detect newly brew-installed packages from Terminal while the page is alive
+    setInterval(() => {
+      if (state.options?.settings?.autoPushNew && !state.eventSource && !state.autoPushing) {
+        loadAll({ refresh: true, autoPush: true })
+      }
+    }, 60_000)
   })()
 })()

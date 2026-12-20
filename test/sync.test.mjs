@@ -111,3 +111,13 @@ test("Brewfile export and parse round-trip cleanly", () => {
   assert.deepEqual(parsed.formulae, ["git", "jq", "ripgrep"])
   assert.deepEqual(parsed.casks, ["raycast", "visual-studio-code"])
 })
+
+test("normalizeOptions enables autoInstallMissing and autoPushNew by default", () => {
+  const defaults = normalizeOptions({})
+  assert.equal(defaults.settings.autoInstallMissing, true)
+  assert.equal(defaults.settings.autoPushNew, true)
+
+  const disabled = normalizeOptions({ settings: { autoInstallMissing: false, autoPushNew: false } })
+  assert.equal(disabled.settings.autoInstallMissing, false)
+  assert.equal(disabled.settings.autoPushNew, false)
+})

@@ -85,6 +85,7 @@
       },
       "settings": {
         "autoInstallMissing": true,
+        "autoPushNew": true,
         "leavesOnly": true,
         "includeTaps": true,
         "includeFormulae": true,
