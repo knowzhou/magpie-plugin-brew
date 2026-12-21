@@ -18,6 +18,7 @@
     toastTimer: null,
     lastAutoPushKey: "",
     autoPushing: false,
+    uiVersion: "",
   }
 
   function postSize() {
@@ -298,6 +299,13 @@
     try {
       const opts = bridgeConnected ? ((await callParent("options.get").catch(() => ({}))) || {}) : {}
       const data = await api("./api/diff", { method: "POST", body: { options: opts, refresh } })
+      if (data.uiVersion) {
+        if (state.uiVersion && state.uiVersion !== data.uiVersion) {
+          window.location.reload()
+          return
+        }
+        state.uiVersion = data.uiVersion
+      }
       state.inventory = data.inventory
       state.diff = data.diff
       state.options = data.options
@@ -338,13 +346,22 @@
     })
     es.addEventListener("status", (ev) => updateHead(JSON.parse(ev.data)))
     es.addEventListener("log", (ev) => addLine(JSON.parse(ev.data)))
+    let finished = false
     es.addEventListener("done", (ev) => {
+      if (finished) return
+      finished = true
       updateHead(JSON.parse(ev.data))
       es.close()
       state.es = null
       load(true)
     })
-    es.onerror = () => { es.close(); state.es = null }
+    es.onerror = async () => {
+      es.close()
+      state.es = null
+      if (finished) return
+      finished = true
+      await load(true)
+    }
   }
 
   $("pRefresh").onclick = () => load(true)

@@ -513,6 +513,8 @@
     toastTimer: null,
     lastAutoPushKey: "",
     autoPushing: false,
+    uiVersion: "",
+    onJobDone: null,
   }
 
   function showError(msg) {
@@ -971,6 +973,13 @@
         method: "POST",
         body: { options: savedOpts, refresh },
       })
+      if (data.uiVersion) {
+        if (state.uiVersion && state.uiVersion !== data.uiVersion) {
+          window.location.reload()
+          return
+        }
+        state.uiVersion = data.uiVersion
+      }
       state.inventory = data.inventory
       state.diff = data.diff
       state.options = data.options
@@ -1090,15 +1099,17 @@
       extraChecked: inManifest,
     })
     if (!confirmed) return
-    if (inManifest && extraChecked) {
-      const next = structuredClone(state.options)
-      next.manifest[key] = (next.manifest[key] || []).filter((x) => x !== name)
-      next.manifest.updatedAt = new Date().toISOString()
-      next.manifest.updatedBy = state.inventory?.env?.hostname || next.manifest.updatedBy
-      await writeOptions(next)
-      state.options = next
-    }
-    await runJob("./api/uninstall", { packages: [name], kind })
+    const onDone = (inManifest && extraChecked)
+      ? async (job) => {
+        if (job?.status !== "succeeded") return
+        const next = structuredClone(state.options)
+        next.manifest[key] = (next.manifest[key] || []).filter((x) => x !== name)
+        next.manifest.updatedAt = new Date().toISOString()
+        next.manifest.updatedBy = state.inventory?.env?.hostname || next.manifest.updatedBy
+        await writeOptions(next)
+      }
+      : null
+    await runJob("./api/uninstall", { packages: [name], kind }, onDone)
   }
 
   // --- Job runner + SSE streaming ---
@@ -1123,27 +1134,37 @@
     setBusy(running)
   }
 
-  async function runJob(endpoint, payload) {
+  async function runJob(endpoint, payload, onDone = null) {
     showError("")
     try {
       const path = endpoint.startsWith("./") ? endpoint : `.${endpoint}`
       const { job } = await api(path, { method: "POST", body: payload })
-      watchJob(job)
+      watchJob(job, onDone)
     } catch (err) {
       showError(String(err?.message || err))
     }
   }
 
-  function watchJob(job) {
+  async function finishJob(jobData, onDone) {
+    setBusy(false)
+    if (onDone) {
+      try { await onDone(jobData) } catch {}
+    }
+    await loadAll({ refresh: true })
+  }
+
+  function watchJob(job, onDone = null) {
     if (state.eventSource) {
       state.eventSource.close()
       state.eventSource = null
     }
     state.activeJobId = job.id
+    state.onJobDone = onDone
     $("jobDrawer").hidden = false
     $("jobLog").replaceChildren()
     updateJobHeader(job)
 
+    let finished = false
     const es = new EventSource(`./api/jobs/${job.id}/stream`)
     state.eventSource = es
 
@@ -1160,16 +1181,36 @@
       appendLogLine(JSON.parse(ev.data))
     })
     es.addEventListener("done", (ev) => {
+      if (finished) return
+      finished = true
       const data = JSON.parse(ev.data)
       updateJobHeader(data)
       es.close()
       state.eventSource = null
-      loadAll({ refresh: true })
+      finishJob(data, onDone)
     })
-    es.onerror = () => {
+    es.onerror = async () => {
       es.close()
       state.eventSource = null
-      setBusy(false)
+      if (finished) return
+      // SSE dropped (e.g. brief reconnect or stream ended right at completion):
+      // poll job status until terminal, then always refresh UI.
+      try {
+        for (let i = 0; i < 60; i++) {
+          await new Promise((r) => setTimeout(r, 1000))
+          const cur = await api(`./api/jobs/${job.id}`, { retries: 2 })
+          updateJobHeader(cur)
+          $("jobLog").replaceChildren()
+          for (const entry of cur.logs || []) appendLogLine(entry)
+          if (cur.status === "succeeded" || cur.status === "failed" || cur.status === "cancelled") {
+            finished = true
+            await finishJob(cur, onDone)
+            return
+          }
+        }
+      } catch {}
+      finished = true
+      await finishJob(null, null)
     }
   }
 
