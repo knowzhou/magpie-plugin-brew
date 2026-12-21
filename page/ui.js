@@ -214,6 +214,7 @@
       svcStopped: "Stopped",
       svcError: (code) => code !== null ? `Error (${code})` : "Error",
       missingTitle: (n) => `Missing on This Mac (${n})`,
+      removedTitle: (n) => `Uninstalled Locally (${n})`,
       extraTitle: (n) => `Only on This Mac (${n})`,
       syncedTitle: (n) => `Synced (${n})`,
       ignoredTitle: (n) => `Ignored (${n})`,
@@ -231,7 +232,11 @@
       noPackages: "No matching packages.",
       noBrew: "Homebrew was not found on this machine. Install Homebrew from https://brew.sh to manage and sync packages.",
       savedToast: "Saved to Magpie Sync manifest.",
-      autoAddedToast: (n) => `Auto-added ${n} newly installed package(s) to synced manifest.`,
+      autoAddedToast: (a, r) => r > 0 && a > 0
+        ? `Auto-synced local changes: +${a} added, -${r} removed from manifest.`
+        : r > 0
+          ? `Auto-removed ${r} locally uninstalled package(s) from synced manifest.`
+          : `Auto-added ${a} newly installed package(s) to synced manifest.`,
       copiedToast: "Copied to clipboard.",
       importedToast: (n) => `Imported ${n} item(s) into synced manifest.`,
       confirmOverwrite: "Overwrite the synced manifest with this Mac's current Homebrew packages? Packages only on other Macs will be removed from the manifest.",
@@ -322,6 +327,7 @@
       svcStopped: "已停止",
       svcError: (code) => code !== null ? `异常 (${code})` : "异常",
       missingTitle: (n) => `本机缺失，待安装 (${n})`,
+      removedTitle: (n) => `本机已卸载，待从清单移除 (${n})`,
       extraTitle: (n) => `仅本机存在，未入清单 (${n})`,
       syncedTitle: (n) => `已同步 (${n})`,
       ignoredTitle: (n) => `已忽略 (${n})`,
@@ -339,7 +345,11 @@
       noPackages: "没有匹配的包。",
       noBrew: "当前电脑未检测到 Homebrew，请先安装 Homebrew (https://brew.sh)。",
       savedToast: "已保存到 Magpie 同步清单。",
-      autoAddedToast: (n) => `已自动将 ${n} 个新安装包加入同步清单。`,
+      autoAddedToast: (a, r) => r > 0 && a > 0
+        ? `已自动同步本机变更：新增 ${a} 项，移出 ${r} 项。`
+        : r > 0
+          ? `已自动将本机卸载的 ${r} 个包从同步清单移除。`
+          : `已自动将 ${a} 个新安装包加入同步清单。`,
       copiedToast: "已复制到剪贴板。",
       importedToast: (n) => `已导入 ${n} 项到同步清单。`,
       confirmOverwrite: "确定用当前 Mac 的 Homebrew 列表覆盖同步清单吗？其他 Mac 独有的包将从清单中移除。",
@@ -430,6 +440,7 @@
       svcStopped: "已停止",
       svcError: (code) => code !== null ? `錯誤 (${code})` : "錯誤",
       missingTitle: (n) => `本機缺少，待安裝 (${n})`,
+      removedTitle: (n) => `本機已解除安裝，待從清單移除 (${n})`,
       extraTitle: (n) => `僅本機存在，未入清單 (${n})`,
       syncedTitle: (n) => `已同步 (${n})`,
       ignoredTitle: (n) => `已忽略 (${n})`,
@@ -447,7 +458,11 @@
       noPackages: "沒有符合的套件。",
       noBrew: "目前電腦未偵測到 Homebrew，請先安裝 Homebrew (https://brew.sh)。",
       savedToast: "已儲存至 Magpie 同步清單。",
-      autoAddedToast: (n) => `已自動將 ${n} 個新安裝套件加入同步清單。`,
+      autoAddedToast: (a, r) => r > 0 && a > 0
+        ? `已自動同步本機變更：新增 ${a} 項，移出 ${r} 項。`
+        : r > 0
+          ? `已自動將本機解除安裝的 ${r} 個套件從同步清單移除。`
+          : `已自動將 ${a} 個新安裝套件加入同步清單。`,
       copiedToast: "已複製到剪貼簿。",
       importedToast: (n) => `已匯入 ${n} 個項目至同步清單。`,
       confirmOverwrite: "確定以目前 Mac 的 Homebrew 清單覆蓋同步清單嗎？其他 Mac 獨有的套件將從清單中移除。",
@@ -538,6 +553,7 @@
       svcStopped: "停止",
       svcError: (code) => code !== null ? `エラー (${code})` : "エラー",
       missingTitle: (n) => `この Mac に未インストール (${n})`,
+      removedTitle: (n) => `ローカルで削除済み (${n})`,
       extraTitle: (n) => `この Mac のみに存在 (${n})`,
       syncedTitle: (n) => `同期済み (${n})`,
       ignoredTitle: (n) => `無視リスト (${n})`,
@@ -555,7 +571,11 @@
       noPackages: "一致するパッケージがありません。",
       noBrew: "この Mac に Homebrew が見つかりません。https://brew.sh からインストールしてください。",
       savedToast: "Magpie 同期マニフェストに保存しました。",
-      autoAddedToast: (n) => `新規導入された ${n} 件を自動で同期マニフェストに追加しました。`,
+      autoAddedToast: (a, r) => r > 0 && a > 0
+        ? `ローカル変更を自動同期しました（+${a} 追加 / -${r} 削除）。`
+        : r > 0
+          ? `ローカルで削除された ${r} 件を同期マニフェストから自動削除しました。`
+          : `新規導入された ${a} 件を自動で同期マニフェストに追加しました。`,
       copiedToast: "クリップボードにコピーしました。",
       importedToast: (n) => `${n} 件を同期マニフェストに取り込みました。`,
       confirmOverwrite: "この Mac の Homebrew 一覧で同期マニフェストを上書きしますか？他の Mac にのみあるパッケージはマニフェストから削除されます。",
@@ -715,6 +735,12 @@
       ...diff.casks.missing.map((name) => ({ kind: "cask", name })),
       ...(diff.npm?.missing || []).map((name) => ({ kind: "npm", name })),
     ]
+    const removedItems = [
+      ...(diff.taps.removedLocally || []).map((name) => ({ kind: "tap", name })),
+      ...(diff.formulae.removedLocally || []).map((name) => ({ kind: "formula", name })),
+      ...(diff.casks.removedLocally || []).map((name) => ({ kind: "cask", name })),
+      ...(diff.npm?.removedLocally || []).map((name) => ({ kind: "npm", name })),
+    ]
     const extraItems = [
       ...diff.taps.extra.map((name) => ({ kind: "tap", name })),
       ...diff.formulae.extra.map((name) => ({ kind: "formula", name })),
@@ -841,7 +867,23 @@
       right.append(b1, b2, b3)
     })
 
-    if (missingItems.length === 0 && extraItems.length === 0) {
+    makeSection(t.removedTitle(removedItems.length), removedItems, (right, item) => {
+      const b1 = document.createElement("button")
+      b1.type = "button"
+      b1.className = "btn small primary"
+      b1.textContent = t.removeFromManifest
+      b1.onclick = () => mutateManifest(item.kind, item.name, false)
+
+      const b2 = document.createElement("button")
+      b2.type = "button"
+      b2.className = "btn small"
+      b2.textContent = t.install
+      b2.onclick = () => runJob("/api/install", { packages: [item.name], kind: item.kind })
+
+      right.append(b1, b2)
+    })
+
+    if (missingItems.length === 0 && extraItems.length === 0 && removedItems.length === 0) {
       const card = document.createElement("div")
       card.className = "card"
       const p = document.createElement("p")
@@ -1258,16 +1300,20 @@
     if (!opts?.settings?.autoPushNew || !diff || !state.inventory?.env?.installed) return
     if (state.autoPushing || state.eventSource) return
     const extraCount = diff.summary?.extraCount || 0
-    if (extraCount === 0) return
+    const removedCount = diff.summary?.removedCount || 0
+    if (extraCount === 0 && removedCount === 0) return
 
-    const extraKey = JSON.stringify([diff.taps.extra, diff.formulae.extra, diff.casks.extra, diff.npm?.extra || []])
+    const extraKey = JSON.stringify([
+      diff.taps.extra, diff.formulae.extra, diff.casks.extra, diff.npm?.extra || [],
+      diff.taps.removedLocally || [], diff.formulae.removedLocally || [], diff.casks.removedLocally || [], diff.npm?.removedLocally || [],
+    ])
     if (state.lastAutoPushKey === extraKey) return
     state.lastAutoPushKey = extraKey
     state.autoPushing = true
     try {
       const { manifest } = await api("./api/manifest/build", {
         method: "POST",
-        body: { options: opts, mode: "merge" },
+        body: { options: opts, mode: "sync" },
       })
       const nextOpts = { ...opts, manifest }
       await writeOptions(nextOpts)
@@ -1279,7 +1325,7 @@
       state.diff = data.diff
       state.options = data.options
       renderAll()
-      showToast(L().autoAddedToast(extraCount))
+      showToast(L().autoAddedToast(extraCount, removedCount))
     } catch {
       // keep UI usable; user can still click Merge manually
     } finally {

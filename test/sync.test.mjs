@@ -138,3 +138,27 @@ test("computeDiff treats manifest formulae installed as dependencies as synced, 
   assert.deepEqual(diff.formulae.synced, ["git", "openjdk", "sqlite"])
   assert.deepEqual(diff.formulae.extra, [])
 })
+
+test("3-way diff classifies locally uninstalled packages as removedLocally, not missing", () => {
+  const local = { taps: [], formulae: ["git"], allFormulae: ["git"], casks: ["raycast"], npm: [] }
+  const lastSeen = { taps: [], formulae: ["git"], casks: ["raycast", "adobe-acrobat-pro"], npm: [] }
+  const opts = normalizeOptions({
+    manifest: { formulae: ["git"], casks: ["raycast", "adobe-acrobat-pro", "wezterm"] },
+  })
+  const diff = computeDiff(local, opts, lastSeen)
+  assert.deepEqual(diff.casks.missing, ["wezterm"])
+  assert.deepEqual(diff.casks.removedLocally, ["adobe-acrobat-pro"])
+  assert.equal(diff.summary.missingCount, 1)
+  assert.equal(diff.summary.removedCount, 1)
+
+  const syncedManifest = buildManifest(local, opts, {
+    mode: "sync",
+    removedLocally: {
+      taps: diff.taps.removedLocally,
+      formulae: diff.formulae.removedLocally,
+      casks: diff.casks.removedLocally,
+      npm: diff.npm.removedLocally,
+    },
+  })
+  assert.deepEqual(syncedManifest.casks, ["raycast", "wezterm"])
+})

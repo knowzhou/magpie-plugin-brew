@@ -269,16 +269,20 @@
     if (!opts?.settings?.autoPushNew || !diff || !state.inventory?.env?.installed) return
     if (state.autoPushing || state.es) return
     const extraCount = diff.summary?.extraCount || 0
-    if (extraCount === 0) return
+    const removedCount = diff.summary?.removedCount || 0
+    if (extraCount === 0 && removedCount === 0) return
 
-    const extraKey = JSON.stringify([diff.taps.extra, diff.formulae.extra, diff.casks.extra, diff.npm?.extra || []])
+    const extraKey = JSON.stringify([
+      diff.taps.extra, diff.formulae.extra, diff.casks.extra, diff.npm?.extra || [],
+      diff.taps.removedLocally || [], diff.formulae.removedLocally || [], diff.casks.removedLocally || [], diff.npm?.removedLocally || [],
+    ])
     if (state.lastAutoPushKey === extraKey) return
     state.lastAutoPushKey = extraKey
     state.autoPushing = true
     try {
       const { manifest } = await api("./api/manifest/build", {
         method: "POST",
-        body: { options: opts, mode: "merge" },
+        body: { options: opts, mode: "sync" },
       })
       const next = { ...opts, manifest }
       if (bridgeConnected) await callParent("options.set", { options: next })
@@ -287,7 +291,7 @@
       state.diff = data.diff
       state.options = data.options
       render()
-      showToast(L().autoAdded(extraCount))
+      showToast(L().autoAdded(extraCount + removedCount))
     } catch {
     } finally {
       state.autoPushing = false

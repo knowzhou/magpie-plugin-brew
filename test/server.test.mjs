@@ -99,6 +99,7 @@ test("HTTP service serves UI with macOS Wails frame-ancestors CSP and JSON/SSE e
     searchFn: async (q) => ({ formulae: [`${q}-cli`], casks: [`${q}-app`] }),
     searchNpmFn: async (q) => [{ name: `${q}-pkg`, version: "1.0.0", desc: "npm pkg" }],
     jobs,
+    statePath: null,
   })
 
   // 1. UI HTML and compact Panel HTML both have CSP frame-ancestors * wails:
