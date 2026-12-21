@@ -37,6 +37,7 @@
     <button type="button" role="tab" data-tab="search" aria-selected="false" data-t="tabSearch">Search &amp; Install</button>
     <button type="button" role="tab" data-tab="schedule" aria-selected="false" data-t="tabSchedule">Schedule</button>
     <button type="button" role="tab" data-tab="doctor" aria-selected="false" data-t="tabDoctor">Doctor</button>
+    <button type="button" role="tab" data-tab="config" aria-selected="false" data-t="tabConfig">Config</button>
     <button type="button" role="tab" data-tab="brewfile" aria-selected="false" data-t="tabBrewfile">Brewfile</button>
   </nav>
 
@@ -219,6 +220,24 @@
       </div>
     </div>
     <div id="doctorResult"></div>
+  </section>
+
+  <!-- TAB: CONFIG -->
+  <section class="panel" id="panel-config" hidden>
+    <div class="card">
+      <div class="sync-head">
+        <div>
+          <h2 data-t="configTitle">Homebrew Configuration</h2>
+          <p class="muted" id="configMeta" data-t="configSub">Homebrew environment and system configuration</p>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn" id="btnCopyConfig" data-t="copyReport" hidden>Copy Report</button>
+          <button type="button" class="btn" id="btnRefreshConfig" data-t="refresh">Refresh</button>
+        </div>
+      </div>
+      <div class="banner info" id="configEnvNote" style="margin-top:12px; margin-bottom:0;" data-t="configEnvNote"></div>
+    </div>
+    <div id="configCards"></div>
   </section>
 
   <!-- TAB: BREWFILE -->

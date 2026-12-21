@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { assertValidNames, inventoryToSyncLists, parseDoctorOutput, parseInstalledInfo, parseServicesList } from "../lib/brew.mjs"
+import { assertValidNames, inventoryToSyncLists, parseBrewConfig, parseDoctorOutput, parseInstalledInfo, parseServicesList } from "../lib/brew.mjs"
 
 test("parseInstalledInfo parses Homebrew JSON v2 formulae and casks", () => {
   const sample = {
@@ -104,4 +104,20 @@ test("parseDoctorOutput parses healthy and warning outputs cleanly", () => {
   assert.equal(bad.warnings.length, 2)
   assert.match(bad.warnings[0].title, /Unbrewed header files/)
   assert.match(bad.warnings[1].body, /old-tool/)
+})
+
+test("parseBrewConfig splits Homebrew and System key-value pairs cleanly", () => {
+  const sample = [
+    "HOMEBREW_VERSION: 7.0.21-202-g69cd2e8",
+    "ORIGIN: https://github.com/Homebrew/brew",
+    "HOMEBREW_PREFIX: /opt/homebrew",
+    "Homebrew Ruby: 4.0.10 => /opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.10/bin/ruby",
+    "CPU: dodeca-core 64-bit arm_blizzard_avalanche",
+    "macOS: 27.3-arm64",
+    "Rosetta 2: false",
+  ].join("\n")
+  const cfg = parseBrewConfig(sample)
+  assert.deepEqual(cfg.homebrew.map((x) => x.key), ["HOMEBREW_VERSION", "ORIGIN", "HOMEBREW_PREFIX", "Homebrew Ruby"])
+  assert.deepEqual(cfg.system.map((x) => x.key), ["CPU", "macOS", "Rosetta 2"])
+  assert.equal(cfg.homebrew[2].value, "/opt/homebrew")
 })

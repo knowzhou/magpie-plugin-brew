@@ -103,6 +103,13 @@ test("HTTP service serves UI with macOS Wails frame-ancestors CSP and JSON/SSE e
       raw: "Your system is ready to brew.",
       checkedAt: "2026-12-21T00:00:00Z",
     }),
+    getConfigFn: async () => ({
+      installed: true,
+      homebrew: [{ key: "HOMEBREW_VERSION", value: "7.0.21" }],
+      system: [{ key: "macOS", value: "27.3-arm64" }],
+      raw: "HOMEBREW_VERSION: 7.0.21\nmacOS: 27.3-arm64",
+      checkedAt: "2026-12-21T00:00:00Z",
+    }),
     searchFn: async (q) => ({ formulae: [`${q}-cli`], casks: [`${q}-app`] }),
     searchNpmFn: async (q) => [{ name: `${q}-pkg`, version: "1.0.0", desc: "npm pkg" }],
     jobs,
@@ -230,4 +237,9 @@ test("HTTP service serves UI with macOS Wails frame-ancestors CSP and JSON/SSE e
   const docRes = await invoke(handler, { method: "POST", url: "/api/doctor", body: {} })
   assert.equal(docRes.status, 200)
   assert.equal(docRes.json().healthy, true)
+
+  // 9. Config API returns grouped Homebrew & System config
+  const cfgRes = await invoke(handler, { method: "GET", url: "/api/config" })
+  assert.equal(cfgRes.status, 200)
+  assert.equal(cfgRes.json().homebrew[0].key, "HOMEBREW_VERSION")
 })

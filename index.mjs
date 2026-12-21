@@ -6,6 +6,7 @@
 
 import {
   assertValidNames,
+  getBrewConfig,
   getBrewServices,
   getLocalInventory,
   inventoryToSyncLists,
@@ -504,6 +505,17 @@ export const BrewSync = async (_input, rawOptions) => {
         },
         async execute() {
           return runBrewDoctor()
+        },
+      },
+
+      config: {
+        description: "Inspect Homebrew environment and system configuration (`brew config`).",
+        args: {
+          type: "object",
+          properties: {},
+        },
+        async execute() {
+          return getBrewConfig()
         },
       },
     },

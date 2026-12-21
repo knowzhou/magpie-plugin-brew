@@ -149,6 +149,7 @@
       tabSearch: "Search & Install",
       tabSchedule: "Schedule",
       tabDoctor: "Doctor",
+      tabConfig: "Config",
       tabBrewfile: "Brewfile",
       manifestTitle: "Magpie Synced Brew Manifest",
       pullMissing: "Install Missing",
@@ -221,6 +222,13 @@
       doctorHealthy: "Your system is ready to brew — no issues found.",
       doctorWarnings: (n) => `Found ${n} warning(s)`,
       doctorCheckedAt: (at) => `Checked at ${at}`,
+      configTitle: "Homebrew Configuration",
+      configSub: "Homebrew environment and system configuration",
+      copyReport: "Copy Report",
+      configEnvNote: "Homebrew user settings can be configured in ~/.homebrew/brew.env (shell profiles may not apply to GUI apps).",
+      configGroupHomebrew: "Homebrew",
+      configGroupSystem: "System",
+      refreshedConfig: "Configuration refreshed.",
       missingTitle: (n) => `Missing on This Mac (${n})`,
       removedTitle: (n) => `Uninstalled Locally (${n})`,
       extraTitle: (n) => `Only on This Mac (${n})`,
@@ -270,6 +278,7 @@
       tabSearch: "搜索安装",
       tabSchedule: "定时任务",
       tabDoctor: "诊断",
+      tabConfig: "配置",
       tabBrewfile: "Brewfile",
       manifestTitle: "Magpie 同步清单",
       pullMissing: "一键安装缺失包",
@@ -342,6 +351,13 @@
       doctorHealthy: "环境健康，一切就绪（Your system is ready to brew）。",
       doctorWarnings: (n) => `发现 ${n} 条警告`,
       doctorCheckedAt: (at) => `诊断时间：${at}`,
+      configTitle: "配置",
+      configSub: "Homebrew 环境与系统配置信息（brew config）",
+      copyReport: "复制报告",
+      configEnvNote: "Homebrew 用户设置建议写入 ~/.homebrew/brew.env（桌面应用环境可能不读取 Shell 配置文件）。",
+      configGroupHomebrew: "Homebrew",
+      configGroupSystem: "系统",
+      refreshedConfig: "配置信息已刷新。",
       missingTitle: (n) => `本机缺失，待安装 (${n})`,
       removedTitle: (n) => `本机已卸载，待从清单移除 (${n})`,
       extraTitle: (n) => `仅本机存在，未入清单 (${n})`,
@@ -391,6 +407,7 @@
       tabSearch: "搜尋安裝",
       tabSchedule: "排程任務",
       tabDoctor: "診斷",
+      tabConfig: "設定",
       tabBrewfile: "Brewfile",
       manifestTitle: "Magpie 同步清單",
       pullMissing: "一鍵安裝缺少套件",
@@ -463,6 +480,13 @@
       doctorHealthy: "環境健康，一切就緒（Your system is ready to brew）。",
       doctorWarnings: (n) => `發現 ${n} 則警告`,
       doctorCheckedAt: (at) => `診斷時間：${at}`,
+      configTitle: "設定",
+      configSub: "Homebrew 環境與系統設定資訊（brew config）",
+      copyReport: "複製報告",
+      configEnvNote: "Homebrew 使用者設定建議寫入 ~/.homebrew/brew.env（桌面應用程式可能不會讀取 Shell 設定檔）。",
+      configGroupHomebrew: "Homebrew",
+      configGroupSystem: "系統",
+      refreshedConfig: "設定資訊已重新整理。",
       missingTitle: (n) => `本機缺少，待安裝 (${n})`,
       removedTitle: (n) => `本機已解除安裝，待從清單移除 (${n})`,
       extraTitle: (n) => `僅本機存在，未入清單 (${n})`,
@@ -512,6 +536,7 @@
       tabSearch: "検索して導入",
       tabSchedule: "スケジュール",
       tabDoctor: "診断",
+      tabConfig: "設定",
       tabBrewfile: "Brewfile",
       manifestTitle: "Magpie 同期マニフェスト",
       pullMissing: "未インストールを一括導入",
@@ -584,6 +609,13 @@
       doctorHealthy: "問題は見つかりませんでした（Your system is ready to brew）。",
       doctorWarnings: (n) => `${n} 件の警告が見つかりました`,
       doctorCheckedAt: (at) => `診断時刻: ${at}`,
+      configTitle: "設定",
+      configSub: "Homebrew 環境とシステム構成情報（brew config）",
+      copyReport: "レポートをコピー",
+      configEnvNote: "Homebrew のユーザー設定は ~/.homebrew/brew.env に記述できます（GUI アプリではシェル設定が読み込まれない場合があります）。",
+      configGroupHomebrew: "Homebrew",
+      configGroupSystem: "システム",
+      refreshedConfig: "設定情報を更新しました。",
       missingTitle: (n) => `この Mac に未インストール (${n})`,
       removedTitle: (n) => `ローカルで削除済み (${n})`,
       extraTitle: (n) => `この Mac のみに存在 (${n})`,
@@ -645,6 +677,8 @@
     services: null,
     servicesUpdatedAt: "",
     doctor: null,
+    config: null,
+    configUpdatedAt: "",
     scheduleStatus: null,
     selectedMissing: new Set(), // "tap:name" | "formula:name" | "cask:name"
     activeJobId: null,
@@ -1387,6 +1421,77 @@
     }
   }
 
+  function renderConfigTab() {
+    const t = L()
+    const cfg = state.config
+    const box = $("configCards")
+    const copyBtn = $("btnCopyConfig")
+    if (!cfg) {
+      copyBtn.hidden = true
+      return
+    }
+    copyBtn.hidden = !cfg.raw
+    const stamp = state.configUpdatedAt ? ` · ${state.configUpdatedAt}` : ""
+    $("configMeta").textContent = `${t.configSub}${stamp}`
+
+    box.replaceChildren()
+    if (cfg.error) {
+      const errEl = document.createElement("div")
+      errEl.className = "banner error"
+      errEl.textContent = cfg.error
+      box.append(errEl)
+      return
+    }
+    const makeCard = (title, entries) => {
+      if (!entries || entries.length === 0) return
+      const card = document.createElement("div")
+      card.className = "card"
+      const h3 = document.createElement("h3")
+      h3.textContent = title
+      const grid = document.createElement("div")
+      grid.className = "kv-list"
+      for (const { key, value } of entries) {
+        const k = document.createElement("div")
+        k.className = "kv-k"
+        k.textContent = key
+        const v = document.createElement("div")
+        v.className = "kv-v"
+        v.textContent = value
+        grid.append(k, v)
+      }
+      card.append(h3, grid)
+      box.append(card)
+    }
+    makeCard(t.configGroupHomebrew, cfg.homebrew)
+    makeCard(t.configGroupSystem, cfg.system)
+  }
+
+  async function loadConfig({ manual = false } = {}) {
+    const btn = $("btnRefreshConfig")
+    const t = L()
+    if (btn) {
+      btn.disabled = true
+      btn.textContent = t.refreshing
+    }
+    try {
+      state.config = await api(`./api/config?t=${Date.now()}`)
+      state.configUpdatedAt = new Date().toLocaleTimeString(state.lang || undefined, {
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+      })
+      renderConfigTab()
+      if (manual) showToast(t.refreshedConfig)
+    } catch (err) {
+      state.config = { error: String(err?.message || err), homebrew: [], system: [], raw: "" }
+      renderConfigTab()
+      if (manual) showError(String(err?.message || err))
+    } finally {
+      if (btn) {
+        btn.disabled = false
+        btn.textContent = L().refresh
+      }
+    }
+  }
+
   function renderAll() {
     applyStaticWords()
     renderHeaderAndTiles()
@@ -1395,6 +1500,7 @@
     renderServicesTab()
     renderScheduleTab()
     renderDoctorTab()
+    renderConfigTab()
   }
 
   async function maybeAutoPushNew() {
@@ -1692,11 +1798,14 @@
     if (!tab || tab === state.tab) return
     state.tab = tab
     $("mainTabs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)))
-    for (const id of ["sync", "installed", "services", "search", "schedule", "doctor", "brewfile"]) {
+    for (const id of ["sync", "installed", "services", "search", "schedule", "doctor", "config", "brewfile"]) {
       $(`panel-${id}`).hidden = id !== tab
     }
     if (tab === "services") {
       loadServices()
+    }
+    if (tab === "config") {
+      loadConfig()
     }
     if (tab === "schedule") {
       api("./api/schedule").then((s) => { state.scheduleStatus = s; renderScheduleTab() }).catch(() => {})
@@ -1713,12 +1822,17 @@
     try {
       await loadAll({ refresh: true })
       if (state.tab === "services") await loadServices({ manual: true })
+      if (state.tab === "config") await loadConfig({ manual: true })
     } finally {
       btn.disabled = false
       btn.textContent = L().refresh
     }
   }
   $("btnRefreshServices").onclick = () => loadServices({ manual: true })
+  $("btnRefreshConfig").onclick = () => loadConfig({ manual: true })
+  $("btnCopyConfig").onclick = async () => {
+    if (state.config?.raw && await copyText(state.config.raw)) showToast(L().copiedToast)
+  }
   $("btnRunDoctor").onclick = () => runDoctor()
   $("btnCopyDoctor").onclick = async () => {
     if (state.doctor?.raw && await copyText(state.doctor.raw)) showToast(L().copiedToast)
