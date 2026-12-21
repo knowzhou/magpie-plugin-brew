@@ -212,6 +212,21 @@
     </div>
     <pre class="job-log" id="jobLog"></pre>
   </section>
+  <!-- CONFIRM MODAL (sandbox="allow-scripts" blocks window.confirm) -->
+  <div class="modal-backdrop" id="confirmModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <h3 id="confirmTitle">Confirm</h3>
+      <p class="modal-msg" id="confirmMsg"></p>
+      <label class="chk modal-extra" id="confirmExtraWrap" hidden>
+        <input type="checkbox" id="confirmExtraChk">
+        <span id="confirmExtraLabel"></span>
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="confirmCancel" data-t="cancel">Cancel</button>
+        <button type="button" class="btn danger" id="confirmOk">OK</button>
+      </div>
+    </div>
+  </div>
 </div>
 </body>
 </html>

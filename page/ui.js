@@ -215,6 +215,8 @@
       importedToast: (n) => `Imported ${n} item(s) into synced manifest.`,
       confirmOverwrite: "Overwrite the synced manifest with this Mac's current Homebrew packages? Packages only on other Macs will be removed from the manifest.",
       confirmUninstall: (name) => `Uninstall "${name}" from this Mac?`,
+      alsoRemoveManifest: "Also remove from synced manifest (prevents auto-reinstall)",
+      confirmTitle: "Confirm Action",
       searchPlaceholder: "Search Homebrew formulae & casks (e.g. ripgrep, raycast)…",
       filterPlaceholder: "Filter installed packages…",
       searching: "Searching Homebrew…",
@@ -300,6 +302,8 @@
       importedToast: (n) => `已导入 ${n} 项到同步清单。`,
       confirmOverwrite: "确定用当前 Mac 的 Homebrew 列表覆盖同步清单吗？其他 Mac 独有的包将从清单中移除。",
       confirmUninstall: (name) => `确定从当前 Mac 卸载「${name}」吗？`,
+      alsoRemoveManifest: "同时从同步清单中移除（避免被自动重新安装）",
+      confirmTitle: "确认操作",
       searchPlaceholder: "搜索 Homebrew formula 或 cask（如 ripgrep、raycast）…",
       filterPlaceholder: "筛选已安装的包…",
       searching: "正在搜索 Homebrew…",
@@ -385,6 +389,8 @@
       importedToast: (n) => `已匯入 ${n} 個項目至同步清單。`,
       confirmOverwrite: "確定以目前 Mac 的 Homebrew 清單覆蓋同步清單嗎？其他 Mac 獨有的套件將從清單中移除。",
       confirmUninstall: (name) => `確定從目前 Mac 解除安裝「${name}」嗎？`,
+      alsoRemoveManifest: "同時從同步清單中移除（避免被自動重新安裝）",
+      confirmTitle: "確認操作",
       searchPlaceholder: "搜尋 Homebrew formula 或 cask（如 ripgrep、raycast）…",
       filterPlaceholder: "篩選已安裝的套件…",
       searching: "正在搜尋 Homebrew…",
@@ -470,6 +476,8 @@
       importedToast: (n) => `${n} 件を同期マニフェストに取り込みました。`,
       confirmOverwrite: "この Mac の Homebrew 一覧で同期マニフェストを上書きしますか？他の Mac にのみあるパッケージはマニフェストから削除されます。",
       confirmUninstall: (name) => `この Mac から「${name}」をアンインストールしますか？`,
+      alsoRemoveManifest: "同期マニフェストからも削除（自動再導入を防ぐ）",
+      confirmTitle: "操作の確認",
       searchPlaceholder: "Homebrew の formula / cask を検索（例: ripgrep, raycast）…",
       filterPlaceholder: "インストール済みパッケージを絞り込み…",
       searching: "Homebrew を検索中…",
@@ -1028,8 +1036,68 @@
     await saveOptions(next)
   }
 
+  function openConfirm({ title, message, okText, extraLabel = "", extraChecked = false }) {
+    return new Promise((resolve) => {
+      const modal = $("confirmModal")
+      const okBtn = $("confirmOk")
+      const cancelBtn = $("confirmCancel")
+      const extraWrap = $("confirmExtraWrap")
+      const extraChk = $("confirmExtraChk")
+
+      $("confirmTitle").textContent = title || L().confirmTitle
+      $("confirmMsg").textContent = message
+      okBtn.textContent = okText
+      cancelBtn.textContent = L().cancel
+      if (extraLabel) {
+        extraWrap.hidden = false
+        $("confirmExtraLabel").textContent = extraLabel
+        extraChk.checked = Boolean(extraChecked)
+      } else {
+        extraWrap.hidden = true
+        extraChk.checked = false
+      }
+
+      const close = (confirmed) => {
+        modal.hidden = true
+        okBtn.onclick = null
+        cancelBtn.onclick = null
+        modal.onclick = null
+        window.removeEventListener("keydown", onKey)
+        resolve({ confirmed, extraChecked: extraChk.checked })
+      }
+      const onKey = (e) => {
+        if (e.key === "Escape") close(false)
+      }
+
+      okBtn.onclick = () => close(true)
+      cancelBtn.onclick = () => close(false)
+      modal.onclick = (e) => { if (e.target === modal) close(false) }
+      window.addEventListener("keydown", onKey)
+
+      modal.hidden = false
+      cancelBtn.focus()
+    })
+  }
+
   async function confirmAndUninstall(kind, name) {
-    if (!window.confirm(L().confirmUninstall(name))) return
+    const key = keyForKind(kind)
+    const inManifest = (state.options?.manifest?.[key] || []).includes(name)
+    const { confirmed, extraChecked } = await openConfirm({
+      title: L().uninstall,
+      message: L().confirmUninstall(name),
+      okText: L().uninstall,
+      extraLabel: inManifest ? L().alsoRemoveManifest : "",
+      extraChecked: inManifest,
+    })
+    if (!confirmed) return
+    if (inManifest && extraChecked) {
+      const next = structuredClone(state.options)
+      next.manifest[key] = (next.manifest[key] || []).filter((x) => x !== name)
+      next.manifest.updatedAt = new Date().toISOString()
+      next.manifest.updatedBy = state.inventory?.env?.hostname || next.manifest.updatedBy
+      await writeOptions(next)
+      state.options = next
+    }
     await runJob("./api/uninstall", { packages: [name], kind })
   }
 
@@ -1162,7 +1230,12 @@
   }
 
   $("btnPushReplace").onclick = async () => {
-    if (!window.confirm(L().confirmOverwrite)) return
+    const { confirmed } = await openConfirm({
+      title: L().pushReplace,
+      message: L().confirmOverwrite,
+      okText: L().pushReplace,
+    })
+    if (!confirmed) return
     try {
       const { manifest } = await api("./api/manifest/build", {
         method: "POST",

@@ -277,3 +277,22 @@ body.panel-mode { background: transparent; }
   font-family: var(--code); font-size: 11px; line-height: 1.45;
   color: var(--fg-2); white-space: pre-wrap; word-break: break-word;
 }
+
+/* In-page confirmation modal */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: rgba(0, 0, 0, 0.42);
+}
+.modal-backdrop[hidden] { display: none; }
+.modal-card {
+  width: 100%; max-width: 420px; padding: 16px 18px;
+  background: var(--card-solid); border: 1px solid var(--line);
+  border-radius: 12px; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+}
+.modal-msg { margin: 8px 0 0; color: var(--fg-2); font-size: 13px; line-height: 1.5; }
+.modal-extra { margin-top: 12px; }
+.modal-actions {
+  display: flex; justify-content: flex-end; gap: 8px;
+  margin-top: 16px;
+}

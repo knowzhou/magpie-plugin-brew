@@ -42,6 +42,7 @@ test("package.json matches Magpie page + service plugin contract", async () => {
     const src = await readFile(path.join(ROOT, uiFile), "utf8")
     assert.match(src, /"zh-TW":/)
     assert.match(src, /\bja:\s*\{/)
+    assert.doesNotMatch(src, /window\.(confirm|alert|prompt)\s*\(/, `${uiFile} must not call window.confirm/alert/prompt (blocked by sandbox="allow-scripts")`)
   }
 })
 

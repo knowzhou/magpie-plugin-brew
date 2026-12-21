@@ -28,6 +28,7 @@
 6. **Options sync & host restart**: Synced manifest state lives in `magpie.options` (max 1 MiB compact JSON). Calling `options.set` or updating restarts Magpie's Bun host while the old host drains; NEVER `await` port binding inside `BrewSync` load—use `startListeningInBackground` (unref'd retry on `EADDRINUSE`) so the new host finishes loading, Magpie stops the old host, and the new host takes over the port cleanly.
 7. **Tap vs package diffing**: `computeDiff` matches tap-qualified formulae/casks by `shortName` (`matchShort: true`), but **never** taps (`matchShort: false`), since distinct taps commonly end in `/tap`.
 8. **4-language i18n**: Keep `en`, `zh`, `zh-TW`, and `ja` in sync across `package.json` (`magpie.summary`, `titles`), `README*.md`, `page/ui.js`, `page/panel-ui.js`, `page/boot.js`, and `page/panel-boot.js`.
+9. **No native modal dialogs**: Never call `window.confirm`, `window.alert`, or `window.prompt` in `page/*.js`—Magpie's `sandbox="allow-scripts"` iframe omits `allow-modals` and silently returns `false`. Use the in-page `#confirmModal` dialog instead.
 
 ## Commands
 
