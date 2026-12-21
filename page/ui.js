@@ -228,8 +228,12 @@
       svcRun: "Run Once",
       svcRestart: "Restart",
       svcStop: "Stop",
+      svcDelete: "Delete",
+      svcCleanup: "Cleanup",
       restartAll: "Restart All",
       stopAll: "Stop All",
+      confirmDeleteService: (name) => `Stop service "${name}", remove its launchd plist, and clean up stale files?`,
+      alsoUninstallFormula: "Also uninstall formula (removes it from Services list completely)",
       svcStarted: "Running",
       svcStopped: "Stopped",
       svcError: (code) => code !== null ? `Error (${code})` : "Error",
@@ -362,8 +366,12 @@
       svcRun: "单次运行",
       svcRestart: "重启",
       svcStop: "停止",
+      svcDelete: "删除",
+      svcCleanup: "清理失效服务",
       restartAll: "全部重启",
       stopAll: "全部停止",
+      confirmDeleteService: (name) => `确定停止「${name}」后台服务、移除 launchd 启动项并清理残留配置吗？`,
+      alsoUninstallFormula: "同时卸载对应 Formula（彻底从服务列表中移除）",
       svcStarted: "运行中",
       svcStopped: "已停止",
       svcError: (code) => code !== null ? `异常 (${code})` : "异常",
@@ -496,8 +504,12 @@
       svcRun: "單次執行",
       svcRestart: "重啟",
       svcStop: "停止",
+      svcDelete: "刪除",
+      svcCleanup: "清理失效服務",
       restartAll: "全部重啟",
       stopAll: "全部停止",
+      confirmDeleteService: (name) => `確定停止「${name}」背景服務、移除 launchd 啟動項並清理殘留設定嗎？`,
+      alsoUninstallFormula: "同時解除安裝對應 Formula（徹底從服務清單中移除）",
       svcStarted: "執行中",
       svcStopped: "已停止",
       svcError: (code) => code !== null ? `錯誤 (${code})` : "錯誤",
@@ -630,8 +642,12 @@
       svcRun: "1回実行",
       svcRestart: "再起動",
       svcStop: "停止",
+      svcDelete: "削除",
+      svcCleanup: "クリーンアップ",
       restartAll: "すべて再起動",
       stopAll: "すべて停止",
+      confirmDeleteService: (name) => `サービス「${name}」を停止し、launchd 設定を削除してクリーンアップしますか？`,
+      alsoUninstallFormula: "対応する Formula もアンインストール（サービス一覧から完全に削除）",
       svcStarted: "実行中",
       svcStopped: "停止",
       svcError: (code) => code !== null ? `エラー (${code})` : "エラー",
@@ -748,7 +764,6 @@
       const val = t[el.dataset.t]
       if (typeof val === "string") el.textContent = val
     })
-    $("searchInput").placeholder = t.searchPlaceholder
     $("installedSearch").placeholder = t.filterPlaceholder
   }
 
@@ -1277,12 +1292,21 @@
     const t = L()
     const sched = state.options?.schedule
     if (!sched) return
-    $("schedEnabled").checked = sched.enabled !== false
+    const enabled = sched.enabled !== false
+    $("schedEnabled").checked = enabled
     $("schedSyncMissing").value = String(sched.syncMissingHours ?? 6)
     $("schedBrewUpdate").value = String(sched.brewUpdateHours ?? 24)
     $("schedBrewUpgrade").value = String(sched.brewUpgradeHours ?? 0)
     $("schedFormulaeOnly").checked = sched.upgradeFormulaeOnly !== false
     $("schedNpmUpgrade").value = String(sched.npmUpgradeHours ?? 0)
+
+    const form = $("schedForm")
+    if (form) {
+      form.classList.toggle("sched-disabled", !enabled)
+      form.querySelectorAll("select, input[type='checkbox']").forEach((el) => {
+        el.disabled = !enabled
+      })
+    }
 
     const tasks = state.scheduleStatus?.tasks || []
     for (const task of tasks) {
@@ -1388,9 +1412,28 @@
         acts.append(bStart, bRun)
       }
 
+      const bDel = document.createElement("button")
+      bDel.type = "button"
+      bDel.className = "btn small danger"
+      bDel.textContent = t.svcDelete
+      bDel.onclick = () => confirmAndDeleteService(s.name)
+      acts.append(bDel)
+
       li.append(info, acts)
       return li
     }))
+  }
+
+  async function confirmAndDeleteService(name) {
+    const { confirmed, extraChecked } = await openConfirm({
+      title: L().svcDelete,
+      message: L().confirmDeleteService(name),
+      okText: L().svcDelete,
+      extraLabel: L().alsoUninstallFormula,
+      extraChecked: false,
+    })
+    if (!confirmed) return
+    await runJob("./api/services/action", { name, action: "remove", uninstallFormula: extraChecked }, () => loadServices())
   }
 
   async function loadServices({ manual = false } = {}) {
@@ -1890,7 +1933,7 @@
     if (!tab || tab === state.tab) return
     state.tab = tab
     $("mainTabs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)))
-    for (const id of ["sync", "installed", "services", "search", "schedule", "doctor", "config", "brewfile"]) {
+    for (const id of ["sync", "installed", "services", "schedule", "doctor", "config"]) {
       $(`panel-${id}`).hidden = id !== tab
     }
     if (tab === "services") {
@@ -1901,9 +1944,6 @@
     }
     if (tab === "schedule") {
       api("./api/schedule").then((s) => { state.scheduleStatus = s; renderScheduleTab() }).catch(() => {})
-    }
-    if (tab === "brewfile" && !$("brewfileText").value.trim()) {
-      generateBrewfile("manifest")
     }
   })
 
@@ -1921,6 +1961,7 @@
     }
   }
   $("btnRefreshServices").onclick = () => loadServices({ manual: true })
+  $("btnCleanupServices").onclick = () => runJob("./api/services/action", { action: "cleanup" }, () => loadServices())
   $("btnRefreshConfig").onclick = () => loadConfig({ manual: true })
   $("btnCopyConfig").onclick = async () => {
     if (state.config?.raw && await copyText(state.config.raw)) showToast(L().copiedToast)
@@ -2049,142 +2090,6 @@
       showError(String(err?.message || err))
     }
   })
-
-  $("searchForm").addEventListener("submit", async (e) => {
-    e.preventDefault()
-    const q = $("searchInput").value.trim()
-    if (!q) return
-    const scope = $("searchScope").value || "all"
-    const box = $("searchResults")
-    box.innerHTML = `<p class="empty">${L().searching}</p>`
-    try {
-      const res = await api(`./api/search?q=${encodeURIComponent(q)}&scope=${encodeURIComponent(scope)}`)
-      const installedF = new Set((state.inventory?.formulae || []).map((x) => x.name))
-      const installedC = new Set((state.inventory?.casks || []).map((x) => x.name))
-      const installedN = new Set((state.inventory?.npm?.packages || []).map((x) => x.name))
-      box.replaceChildren()
-      const makeCol = (title, kind, list, installedSet) => {
-        const card = document.createElement("div")
-        card.className = "card"
-        const h3 = document.createElement("h3")
-        h3.textContent = `${title} (${list.length})`
-        card.append(h3)
-        if (list.length === 0) {
-          const p = document.createElement("p")
-          p.className = "empty"
-          p.textContent = L().noSearchResults
-          card.append(p)
-        } else {
-          const ul = document.createElement("ul")
-          ul.className = "diff-list"
-          for (const item of list) {
-            const name = typeof item === "string" ? item : item.name
-            const li = document.createElement("li")
-            li.className = "diff-row"
-            const span = document.createElement("span")
-            span.className = "pkg-name"
-            span.textContent = name
-            if (typeof item === "object" && item.desc) span.title = item.desc
-            const btn = document.createElement("button")
-            btn.type = "button"
-            if (installedSet.has(name)) {
-              btn.className = "btn small"
-              btn.disabled = true
-              btn.textContent = L().installedTag
-            } else {
-              btn.className = "btn small primary"
-              btn.textContent = L().install
-              btn.onclick = () => runJob("./api/install", { packages: [name], kind })
-            }
-            li.append(span, btn)
-            ul.append(li)
-          }
-          card.append(ul)
-        }
-        box.append(card)
-      }
-      if (scope !== "npm") {
-        makeCol(L().formulae, "formula", res.formulae || [], installedF)
-        makeCol(L().casks, "cask", res.casks || [], installedC)
-      }
-      if (scope !== "brew") {
-        makeCol(L().npmGlobal, "npm", res.npm || [], installedN)
-      }
-    } catch (err) {
-      box.innerHTML = `<p class="empty">${String(err?.message || err)}</p>`
-    }
-  })
-
-  async function generateBrewfile(source, { manual = false, btn = null } = {}) {
-    showError("")
-    if (btn) btn.disabled = true
-    try {
-      let manifest = state.options?.manifest
-      if (source === "local") {
-        const res = await api("./api/manifest/build", {
-          method: "POST",
-          body: { options: state.options, mode: "replace", refresh: manual },
-        })
-        manifest = res.manifest
-      }
-      const { brewfile } = await api("./api/brewfile/export", {
-        method: "POST",
-        body: { manifest },
-      })
-      $("brewfileText").value = brewfile || ""
-      if (manual) {
-        const lines = (brewfile || "").trim() ? (brewfile || "").trim().split("\n").length : 0
-        showToast(L().exportedBfToast(lines))
-      }
-    } catch (err) {
-      showError(String(err?.message || err))
-    } finally {
-      if (btn) btn.disabled = false
-    }
-  }
-
-  $("btnGenManifestBf").onclick = () => generateBrewfile("manifest", { manual: true, btn: $("btnGenManifestBf") })
-  $("btnGenLocalBf").onclick = () => generateBrewfile("local", { manual: true, btn: $("btnGenLocalBf") })
-  $("btnCopyBf").onclick = async () => {
-    const text = $("brewfileText").value
-    if (!text.trim()) {
-      showError(L().copyFailedToast)
-      return
-    }
-    const ok = await copyText(text)
-    if (ok) showToast(L().copiedToast)
-    else showError(L().copyFailedToast)
-  }
-  $("btnImportBf").onclick = async () => {
-    showError("")
-    const text = $("brewfileText").value
-    if (!text.trim()) {
-      showError(L().emptyBfToast)
-      return
-    }
-    const btn = $("btnImportBf")
-    btn.disabled = true
-    try {
-      const parsed = await api("./api/brewfile/parse", { method: "POST", body: { text } })
-      const count = parsed.taps.length + parsed.formulae.length + parsed.casks.length
-      if (count === 0) {
-        showError(L().emptyBfToast)
-        return
-      }
-      const next = structuredClone(state.options)
-      next.manifest.taps = [...new Set([...next.manifest.taps, ...parsed.taps])].sort()
-      next.manifest.formulae = [...new Set([...next.manifest.formulae, ...parsed.formulae])].sort()
-      next.manifest.casks = [...new Set([...next.manifest.casks, ...parsed.casks])].sort()
-      next.manifest.updatedAt = new Date().toISOString()
-      next.manifest.updatedBy = state.inventory?.env?.hostname || next.manifest.updatedBy
-      await saveOptions(next)
-      showToast(L().importedToast(count))
-    } catch (err) {
-      showError(String(err?.message || err))
-    } finally {
-      btn.disabled = false
-    }
-  }
 
   $("btnCancelJob").onclick = async () => {
     if (!state.activeJobId) return

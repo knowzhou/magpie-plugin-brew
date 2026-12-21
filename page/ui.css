@@ -200,15 +200,30 @@ h3 { font-size: 13px; font-weight: 600; margin: 0; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-.select-sm { min-width: 120px; }
-.search-bar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
-.search-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
-.sched-grid { margin-top: 12px; border-top: 1px solid var(--line); }
+.sched-master {
+  padding: 5px 10px; border-radius: 8px;
+  background: var(--bg); border: 1px solid var(--line);
+  white-space: nowrap; flex-shrink: 0;
+}
+.sched-grid { margin-top: 14px; border-top: 1px solid var(--line); transition: opacity 0.15s ease; }
+.sched-grid.sched-disabled { opacity: 0.55; }
 .sched-row {
   display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; flex-wrap: wrap; padding: 11px 0; border-bottom: 1px solid var(--line);
+  gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line);
 }
 .sched-row:last-child { border-bottom: 0; padding-bottom: 2px; }
+.sched-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.sched-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sched-title-row strong { font-size: 13px; font-weight: 600; }
+.sched-sub-chk { font-size: 11px; color: var(--muted); }
+.sched-meta { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sched-ctrl { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.sched-select { min-width: 0; width: 124px; padding: 5px 8px; }
+.sched-run { min-width: 76px; text-align: center; }
+@media (max-width: 600px) {
+  .sched-row { flex-direction: column; align-items: stretch; gap: 8px; }
+  .sched-ctrl { justify-content: flex-end; }
+}
 .doctor-pre {
   margin: 8px 0 0; padding: 10px 12px; border-radius: 8px;
   background: var(--bg); border: 1px solid var(--line);
@@ -224,13 +239,6 @@ h3 { font-size: 13px; font-weight: 600; margin: 0; }
 .kv-v {
   font-family: var(--code); font-size: 12px; color: var(--fg);
   word-break: break-word; user-select: text;
-}
-
-.code-area {
-  width: 100%; margin-top: 12px; padding: 10px 12px;
-  font-family: var(--code); font-size: 12px; line-height: 1.5;
-  color: var(--fg); background: var(--bg); border: 1px solid var(--line);
-  border-radius: 8px; resize: vertical;
 }
 
 .empty { color: var(--muted); text-align: center; padding: 18px 0; margin: 0; font-size: 12px; }

@@ -115,7 +115,7 @@
       autoInstall: "Auto-install missing",
       autoPush: "Auto-add new",
       autoAdded: (n) => `Auto-added ${n} new package(s) to manifest.`,
-      hint: "Open Brew Sync in the sidebar for full package management & Brewfile.",
+      hint: "Open Brew Sync in the sidebar for full package management, services & schedule.",
     },
     zh: {
       title: "Brew 同步",
@@ -135,7 +135,7 @@
       autoInstall: "自动安装缺失包",
       autoPush: "新装自动入清单",
       autoAdded: (n) => `已自动将 ${n} 个新安装包加入同步清单。`,
-      hint: "完整管理、搜索与 Brewfile 请打开左侧边栏「Brew 同步」页面。",
+      hint: "完整包管理、后台服务与定时任务请打开左侧边栏「Brew 同步」页面。",
     },
     "zh-TW": {
       title: "Brew 同步",
@@ -155,7 +155,7 @@
       autoInstall: "自動安裝缺少套件",
       autoPush: "新裝自動入清單",
       autoAdded: (n) => `已自動將 ${n} 個新安裝套件加入同步清單。`,
-      hint: "完整管理、搜尋與 Brewfile 請開啟左側邊欄「Brew 同步」頁面。",
+      hint: "完整套件管理、背景服務與排程任務請開啟左側邊欄「Brew 同步」頁面。",
     },
     ja: {
       title: "Brew 同期",
@@ -175,7 +175,7 @@
       autoInstall: "未導入を自動導入",
       autoPush: "新規導入を自動追加",
       autoAdded: (n) => `新規導入 ${n} 件を自動でマニフェストに追加しました。`,
-      hint: "詳細な管理・検索・Brewfile はサイドバーの「Brew 同期」ページを開いてください。",
+      hint: "詳細な管理・サービス・スケジュールはサイドバーの「Brew 同期」ページを開いてください。",
     },
   }
 

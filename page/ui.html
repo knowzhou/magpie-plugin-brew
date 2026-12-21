@@ -34,11 +34,9 @@
     <button type="button" role="tab" data-tab="sync" aria-selected="true" data-t="tabSync">Sync</button>
     <button type="button" role="tab" data-tab="installed" aria-selected="false" data-t="tabPackages">Packages</button>
     <button type="button" role="tab" data-tab="services" aria-selected="false" data-t="tabServices">Services</button>
-    <button type="button" role="tab" data-tab="search" aria-selected="false" data-t="tabSearch">Search &amp; Install</button>
     <button type="button" role="tab" data-tab="schedule" aria-selected="false" data-t="tabSchedule">Schedule</button>
     <button type="button" role="tab" data-tab="doctor" aria-selected="false" data-t="tabDoctor">Doctor</button>
     <button type="button" role="tab" data-tab="config" aria-selected="false" data-t="tabConfig">Config</button>
-    <button type="button" role="tab" data-tab="brewfile" aria-selected="false" data-t="tabBrewfile">Brewfile</button>
   </nav>
 
   <!-- TAB: SYNC -->
@@ -103,6 +101,7 @@
         </div>
         <div class="btn-row">
           <button type="button" class="btn" id="btnRefreshServices" data-t="refresh">Refresh</button>
+          <button type="button" class="btn" id="btnCleanupServices" data-t="svcCleanup">Cleanup</button>
           <button type="button" class="btn" id="btnRestartAllServices" data-t="restartAll">Restart All</button>
           <button type="button" class="btn danger" id="btnStopAllServices" data-t="stopAll">Stop All</button>
         </div>
@@ -114,20 +113,6 @@
     </div>
   </section>
 
-  <!-- TAB: SEARCH -->
-  <section class="panel" id="panel-search" hidden>
-    <form class="search-bar" id="searchForm">
-      <select class="input select-sm" id="searchScope">
-        <option value="all" data-t="all">All</option>
-        <option value="brew">Homebrew</option>
-        <option value="npm">npm (-g)</option>
-      </select>
-      <input type="search" class="input grow" id="searchInput" placeholder="Search Homebrew & npm packages (e.g. ripgrep, raycast, typescript)…">
-      <button type="submit" class="btn primary" id="btnDoSearch" data-t="search">Search</button>
-    </form>
-    <div class="search-results" id="searchResults"></div>
-  </section>
-
   <!-- TAB: SCHEDULE -->
   <section class="panel" id="panel-schedule" hidden>
     <div class="card">
@@ -136,70 +121,78 @@
           <h2 data-t="scheduleTitle">Scheduled Tasks</h2>
           <p class="muted" data-t="scheduleHint">Run periodic Homebrew &amp; npm maintenance automatically while Magpie is running. Schedule settings sync across Macs.</p>
         </div>
-        <label class="chk"><input type="checkbox" id="schedEnabled"><span data-t="schedEnabled">Enable scheduled tasks</span></label>
+        <label class="chk sched-master"><input type="checkbox" id="schedEnabled"><span data-t="schedEnabled">Enable scheduled tasks</span></label>
       </div>
 
       <div class="sched-grid" id="schedForm">
         <div class="sched-row">
-          <div>
-            <strong data-t="taskSyncMissing">Sync missing packages</strong>
-            <div class="muted" id="schedStatus-syncMissing"></div>
+          <div class="sched-info">
+            <div class="sched-title-row">
+              <strong data-t="taskSyncMissing">Sync missing packages</strong>
+            </div>
+            <div class="sched-meta" id="schedStatus-syncMissing"></div>
           </div>
-          <div class="btn-row">
-            <select class="input select-sm" id="schedSyncMissing">
+          <div class="sched-ctrl">
+            <select class="input sched-select" id="schedSyncMissing">
               <option value="0" data-t="off">Off</option>
               <option value="1" data-t="every1h">Every 1 hour</option>
               <option value="6" data-t="every6h">Every 6 hours</option>
               <option value="24" data-t="every24h">Daily</option>
             </select>
-            <button type="button" class="btn small" data-run-task="syncMissing" data-t="runNow">Run Now</button>
+            <button type="button" class="btn small sched-run" data-run-task="syncMissing" data-t="runNow">Run Now</button>
           </div>
         </div>
 
         <div class="sched-row">
-          <div>
-            <strong data-t="taskBrewUpdate">brew update</strong>
-            <div class="muted" id="schedStatus-brewUpdate"></div>
+          <div class="sched-info">
+            <div class="sched-title-row">
+              <strong data-t="taskBrewUpdate">brew update</strong>
+            </div>
+            <div class="sched-meta" id="schedStatus-brewUpdate"></div>
           </div>
-          <div class="btn-row">
-            <select class="input select-sm" id="schedBrewUpdate">
+          <div class="sched-ctrl">
+            <select class="input sched-select" id="schedBrewUpdate">
               <option value="0" data-t="off">Off</option>
               <option value="6" data-t="every6h">Every 6 hours</option>
               <option value="24" data-t="every24h">Daily</option>
               <option value="168" data-t="every7d">Weekly</option>
             </select>
-            <button type="button" class="btn small" data-run-task="brewUpdate" data-t="runNow">Run Now</button>
+            <button type="button" class="btn small sched-run" data-run-task="brewUpdate" data-t="runNow">Run Now</button>
           </div>
         </div>
 
         <div class="sched-row">
-          <div>
-            <strong data-t="taskBrewUpgrade">brew upgrade</strong>
-            <label class="chk" style="margin-top:4px;"><input type="checkbox" id="schedFormulaeOnly"><span data-t="schedFormulaeOnly">Formulae only (skip GUI casks)</span></label>
-            <div class="muted" id="schedStatus-brewUpgrade"></div>
+          <div class="sched-info">
+            <div class="sched-title-row">
+              <strong data-t="taskBrewUpgrade">brew upgrade</strong>
+              <label class="chk sched-sub-chk"><input type="checkbox" id="schedFormulaeOnly"><span data-t="schedFormulaeOnly">Formulae only (skip GUI casks)</span></label>
+            </div>
+            <div class="sched-meta" id="schedStatus-brewUpgrade"></div>
           </div>
-          <div class="btn-row">
-            <select class="input select-sm" id="schedBrewUpgrade">
+          <div class="sched-ctrl">
+            <select class="input sched-select" id="schedBrewUpgrade">
               <option value="0" data-t="off">Off</option>
               <option value="24" data-t="every24h">Daily</option>
               <option value="168" data-t="every7d">Weekly</option>
             </select>
-            <button type="button" class="btn small" data-run-task="brewUpgrade" data-t="runNow">Run Now</button>
+            <button type="button" class="btn small sched-run" data-run-task="brewUpgrade" data-t="runNow">Run Now</button>
           </div>
         </div>
 
         <div class="sched-row">
-          <div>
-            <strong data-t="taskNpmUpgrade">npm update -g</strong>
-            <div class="muted" id="schedStatus-npmUpgrade"></div>
+          <div class="sched-info">
+            <div class="sched-title-row">
+              <strong data-t="taskNpmUpgrade">npm update -g</strong>
+            </div>
+            <div class="sched-meta" id="schedStatus-npmUpgrade"></div>
           </div>
-          <div class="btn-row">
-            <select class="input select-sm" id="schedNpmUpgrade">
+          <div class="sched-ctrl">
+            <select class="input sched-select" id="schedNpmUpgrade">
               <option value="0" data-t="off">Off</option>
               <option value="24" data-t="every24h">Daily</option>
               <option value="168" data-t="every7d">Weekly</option>
             </select>
-            <button type="button" class="btn small" data-run-task="npmUpgrade" data-t="runNow">Run Now</button>
+            <button type="button" class="btn small sched-run" data-run-task="npmUpgrade" data-t="runNow">Run Now</button>
           </div>
         </div>
       </div>
@@ -239,25 +232,6 @@
       <div class="banner info" id="configEnvNote" style="margin-top:12px; margin-bottom:0;" data-t="configEnvNote"></div>
     </div>
     <div id="configCards"></div>
-  </section>
-
-  <!-- TAB: BREWFILE -->
-  <section class="panel" id="panel-brewfile" hidden>
-    <div class="card">
-      <div class="sync-head">
-        <div>
-          <h2 data-t="brewfileTitle">Brewfile Import &amp; Export</h2>
-          <p class="muted" data-t="brewfileHint">Export your Magpie-synced manifest as a standard Brewfile, or paste a Brewfile to import into your synced manifest.</p>
-        </div>
-        <div class="btn-row">
-          <button type="button" class="btn" id="btnGenManifestBf" data-t="fromManifest">From Manifest</button>
-          <button type="button" class="btn" id="btnGenLocalBf" data-t="fromLocal">From This Mac</button>
-          <button type="button" class="btn" id="btnCopyBf" data-t="copy">Copy</button>
-          <button type="button" class="btn primary" id="btnImportBf" data-t="importToManifest">Import → Manifest</button>
-        </div>
-      </div>
-      <textarea class="code-area" id="brewfileText" rows="14" spellcheck="false" placeholder='tap "homebrew/services"&#10;brew "git"&#10;cask "raycast"'></textarea>
-    </div>
   </section>
 
   <!-- JOB DRAWER -->
