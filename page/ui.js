@@ -148,6 +148,7 @@
       tabServices: "Services",
       tabSearch: "Search & Install",
       tabSchedule: "Schedule",
+      tabDoctor: "Doctor",
       tabBrewfile: "Brewfile",
       manifestTitle: "Magpie Synced Brew Manifest",
       pullMissing: "Install Missing",
@@ -213,6 +214,13 @@
       svcStarted: "Running",
       svcStopped: "Stopped",
       svcError: (code) => code !== null ? `Error (${code})` : "Error",
+      doctorTitle: "Homebrew Diagnostics (brew doctor)",
+      doctorIdle: "Click \"Run Diagnostics\" to check your Homebrew environment for potential issues.",
+      runDoctor: "Run Diagnostics",
+      runningDoctor: "Running brew doctor…",
+      doctorHealthy: "Your system is ready to brew — no issues found.",
+      doctorWarnings: (n) => `Found ${n} warning(s)`,
+      doctorCheckedAt: (at) => `Checked at ${at}`,
       missingTitle: (n) => `Missing on This Mac (${n})`,
       removedTitle: (n) => `Uninstalled Locally (${n})`,
       extraTitle: (n) => `Only on This Mac (${n})`,
@@ -261,6 +269,7 @@
       tabServices: "服务",
       tabSearch: "搜索安装",
       tabSchedule: "定时任务",
+      tabDoctor: "诊断",
       tabBrewfile: "Brewfile",
       manifestTitle: "Magpie 同步清单",
       pullMissing: "一键安装缺失包",
@@ -326,6 +335,13 @@
       svcStarted: "运行中",
       svcStopped: "已停止",
       svcError: (code) => code !== null ? `异常 (${code})` : "异常",
+      doctorTitle: "Homebrew 环境诊断（brew doctor）",
+      doctorIdle: "点击「运行诊断」检查本机 Homebrew 配置、路径与依赖健康状态。",
+      runDoctor: "运行诊断",
+      runningDoctor: "正在运行 brew doctor…",
+      doctorHealthy: "环境健康，一切就绪（Your system is ready to brew）。",
+      doctorWarnings: (n) => `发现 ${n} 条警告`,
+      doctorCheckedAt: (at) => `诊断时间：${at}`,
       missingTitle: (n) => `本机缺失，待安装 (${n})`,
       removedTitle: (n) => `本机已卸载，待从清单移除 (${n})`,
       extraTitle: (n) => `仅本机存在，未入清单 (${n})`,
@@ -374,6 +390,7 @@
       tabServices: "服務",
       tabSearch: "搜尋安裝",
       tabSchedule: "排程任務",
+      tabDoctor: "診斷",
       tabBrewfile: "Brewfile",
       manifestTitle: "Magpie 同步清單",
       pullMissing: "一鍵安裝缺少套件",
@@ -439,6 +456,13 @@
       svcStarted: "執行中",
       svcStopped: "已停止",
       svcError: (code) => code !== null ? `錯誤 (${code})` : "錯誤",
+      doctorTitle: "Homebrew 環境診斷（brew doctor）",
+      doctorIdle: "點擊「執行診斷」檢查本機 Homebrew 設定、路徑與相依健康狀態。",
+      runDoctor: "執行診斷",
+      runningDoctor: "正在執行 brew doctor…",
+      doctorHealthy: "環境健康，一切就緒（Your system is ready to brew）。",
+      doctorWarnings: (n) => `發現 ${n} 則警告`,
+      doctorCheckedAt: (at) => `診斷時間：${at}`,
       missingTitle: (n) => `本機缺少，待安裝 (${n})`,
       removedTitle: (n) => `本機已解除安裝，待從清單移除 (${n})`,
       extraTitle: (n) => `僅本機存在，未入清單 (${n})`,
@@ -487,6 +511,7 @@
       tabServices: "サービス",
       tabSearch: "検索して導入",
       tabSchedule: "スケジュール",
+      tabDoctor: "診断",
       tabBrewfile: "Brewfile",
       manifestTitle: "Magpie 同期マニフェスト",
       pullMissing: "未インストールを一括導入",
@@ -552,6 +577,13 @@
       svcStarted: "実行中",
       svcStopped: "停止",
       svcError: (code) => code !== null ? `エラー (${code})` : "エラー",
+      doctorTitle: "Homebrew 診断（brew doctor）",
+      doctorIdle: "「診断を実行」をクリックして Homebrew 環境の問題をチェックします。",
+      runDoctor: "診断を実行",
+      runningDoctor: "brew doctor を実行中…",
+      doctorHealthy: "問題は見つかりませんでした（Your system is ready to brew）。",
+      doctorWarnings: (n) => `${n} 件の警告が見つかりました`,
+      doctorCheckedAt: (at) => `診断時刻: ${at}`,
       missingTitle: (n) => `この Mac に未インストール (${n})`,
       removedTitle: (n) => `ローカルで削除済み (${n})`,
       extraTitle: (n) => `この Mac のみに存在 (${n})`,
@@ -612,6 +644,7 @@
     diff: null,
     services: null,
     servicesUpdatedAt: "",
+    doctor: null,
     scheduleStatus: null,
     selectedMissing: new Set(), // "tap:name" | "formula:name" | "cask:name"
     activeJobId: null,
@@ -1285,6 +1318,75 @@
     }
   }
 
+  function renderDoctorTab() {
+    const t = L()
+    const d = state.doctor
+    const box = $("doctorResult")
+    const copyBtn = $("btnCopyDoctor")
+    if (!d) {
+      $("doctorMeta").textContent = t.doctorIdle
+      copyBtn.hidden = true
+      box.replaceChildren()
+      return
+    }
+    copyBtn.hidden = !d.raw
+    const checked = formatTime(d.checkedAt)
+    $("doctorMeta").textContent = d.healthy
+      ? `${t.doctorHealthy}${checked ? ` · ${t.doctorCheckedAt(checked)}` : ""}`
+      : `${t.doctorWarnings(d.warnings?.length || 1)}${checked ? ` · ${t.doctorCheckedAt(checked)}` : ""}`
+
+    box.replaceChildren()
+    if (d.healthy) {
+      const card = document.createElement("div")
+      card.className = "banner ok"
+      card.textContent = t.doctorHealthy
+      box.append(card)
+      return
+    }
+    const list = d.warnings?.length ? d.warnings : [{ title: "brew doctor", body: d.raw }]
+    for (const w of list) {
+      const card = document.createElement("div")
+      card.className = "card"
+      const head = document.createElement("div")
+      head.className = "sync-head"
+      const h3 = document.createElement("h3")
+      h3.textContent = w.title
+      const btn = document.createElement("button")
+      btn.type = "button"
+      btn.className = "btn small"
+      btn.textContent = t.copy
+      btn.onclick = async () => {
+        const text = w.body ? `${w.title}\n${w.body}` : w.title
+        if (await copyText(text)) showToast(L().copiedToast)
+      }
+      head.append(h3, btn)
+      card.append(head)
+      if (w.body) {
+        const pre = document.createElement("pre")
+        pre.className = "doctor-pre"
+        pre.textContent = w.body
+        card.append(pre)
+      }
+      box.append(card)
+    }
+  }
+
+  async function runDoctor() {
+    const btn = $("btnRunDoctor")
+    btn.disabled = true
+    btn.textContent = L().runningDoctor
+    showError("")
+    try {
+      state.doctor = await api("./api/doctor", { method: "POST", body: {} })
+      renderDoctorTab()
+    } catch (err) {
+      showError(String(err?.message || err))
+    } finally {
+      btn.disabled = false
+      btn.textContent = L().runDoctor
+    }
+  }
+
   function renderAll() {
     applyStaticWords()
     renderHeaderAndTiles()
@@ -1292,6 +1394,7 @@
     renderInstalledTab()
     renderServicesTab()
     renderScheduleTab()
+    renderDoctorTab()
   }
 
   async function maybeAutoPushNew() {
@@ -1589,7 +1692,7 @@
     if (!tab || tab === state.tab) return
     state.tab = tab
     $("mainTabs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)))
-    for (const id of ["sync", "installed", "services", "search", "schedule", "brewfile"]) {
+    for (const id of ["sync", "installed", "services", "search", "schedule", "doctor", "brewfile"]) {
       $(`panel-${id}`).hidden = id !== tab
     }
     if (tab === "services") {
@@ -1616,6 +1719,10 @@
     }
   }
   $("btnRefreshServices").onclick = () => loadServices({ manual: true })
+  $("btnRunDoctor").onclick = () => runDoctor()
+  $("btnCopyDoctor").onclick = async () => {
+    if (state.doctor?.raw && await copyText(state.doctor.raw)) showToast(L().copiedToast)
+  }
   $("btnRestartAllServices").onclick = () => runJob("./api/services/action", { all: true, action: "restart" }, () => loadServices())
   $("btnStopAllServices").onclick = () => runJob("./api/services/action", { all: true, action: "stop" }, () => loadServices())
   $("btnUpdate").onclick = () => runJob("./api/update", {})

@@ -36,6 +36,7 @@
     <button type="button" role="tab" data-tab="services" aria-selected="false" data-t="tabServices">Services</button>
     <button type="button" role="tab" data-tab="search" aria-selected="false" data-t="tabSearch">Search &amp; Install</button>
     <button type="button" role="tab" data-tab="schedule" aria-selected="false" data-t="tabSchedule">Schedule</button>
+    <button type="button" role="tab" data-tab="doctor" aria-selected="false" data-t="tabDoctor">Doctor</button>
     <button type="button" role="tab" data-tab="brewfile" aria-selected="false" data-t="tabBrewfile">Brewfile</button>
   </nav>
 
@@ -201,6 +202,23 @@
         </div>
       </div>
     </div>
+  </section>
+
+  <!-- TAB: DOCTOR -->
+  <section class="panel" id="panel-doctor" hidden>
+    <div class="card">
+      <div class="sync-head">
+        <div>
+          <h2 data-t="doctorTitle">Homebrew Diagnostics (brew doctor)</h2>
+          <p class="muted" id="doctorMeta" data-t="doctorIdle">Click "Run Diagnostics" to check your Homebrew environment for potential issues.</p>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn primary" id="btnRunDoctor" data-t="runDoctor">Run Diagnostics</button>
+          <button type="button" class="btn" id="btnCopyDoctor" data-t="copy" hidden>Copy</button>
+        </div>
+      </div>
+    </div>
+    <div id="doctorResult"></div>
   </section>
 
   <!-- TAB: BREWFILE -->

@@ -96,6 +96,13 @@ test("HTTP service serves UI with macOS Wails frame-ancestors CSP and JSON/SSE e
       supported: true,
       services: [{ name: "redis", status: "started", user: "alice", file: "/opt/homebrew/opt/redis/sh.brew.redis.plist", exitCode: 0 }],
     }),
+    doctorFn: async () => ({
+      healthy: true,
+      exitCode: 0,
+      warnings: [],
+      raw: "Your system is ready to brew.",
+      checkedAt: "2026-12-21T00:00:00Z",
+    }),
     searchFn: async (q) => ({ formulae: [`${q}-cli`], casks: [`${q}-app`] }),
     searchNpmFn: async (q) => [{ name: `${q}-pkg`, version: "1.0.0", desc: "npm pkg" }],
     jobs,
@@ -218,4 +225,9 @@ test("HTTP service serves UI with macOS Wails frame-ancestors CSP and JSON/SSE e
   const svcStream = await invoke(handler, { method: "GET", url: `/api/jobs/${svcRestart.json().job.id}/stream` })
   assert.match(svcStream.text, /event: done/)
   assert.ok(calls.some((a) => a.join(" ") === "services restart redis"))
+
+  // 8. Doctor API returns structured brew doctor result
+  const docRes = await invoke(handler, { method: "POST", url: "/api/doctor", body: {} })
+  assert.equal(docRes.status, 200)
+  assert.equal(docRes.json().healthy, true)
 })

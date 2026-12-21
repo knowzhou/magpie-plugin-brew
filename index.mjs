@@ -10,6 +10,7 @@ import {
   getLocalInventory,
   inventoryToSyncLists,
   runBrew,
+  runBrewDoctor,
   searchPackages,
   SERVICE_ACTIONS,
 } from "./lib/brew.mjs"
@@ -492,6 +493,17 @@ export const BrewSync = async (_input, rawOptions) => {
           const [name] = assertValidNames([args.name], "package")
           const r = await runBrew(["services", action, name], { timeout: 60_000 })
           return { ok: true, action, name, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
+        },
+      },
+
+      doctor: {
+        description: "Run `brew doctor` to diagnose potential Homebrew configuration or dependency issues on this Mac.",
+        args: {
+          type: "object",
+          properties: {},
+        },
+        async execute() {
+          return runBrewDoctor()
         },
       },
     },

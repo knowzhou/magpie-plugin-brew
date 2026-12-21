@@ -204,6 +204,12 @@ h3 { font-size: 13px; font-weight: 600; margin: 0; }
   gap: 12px; flex-wrap: wrap; padding: 11px 0; border-bottom: 1px solid var(--line);
 }
 .sched-row:last-child { border-bottom: 0; padding-bottom: 2px; }
+.doctor-pre {
+  margin: 8px 0 0; padding: 10px 12px; border-radius: 8px;
+  background: var(--bg); border: 1px solid var(--line);
+  font-family: var(--code); font-size: 11px; line-height: 1.5;
+  color: var(--fg-2); white-space: pre-wrap; word-break: break-word;
+}
 
 .code-area {
   width: 100%; margin-top: 12px; padding: 10px 12px;

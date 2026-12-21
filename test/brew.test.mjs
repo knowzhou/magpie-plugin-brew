@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { assertValidNames, inventoryToSyncLists, parseInstalledInfo, parseServicesList } from "../lib/brew.mjs"
+import { assertValidNames, inventoryToSyncLists, parseDoctorOutput, parseInstalledInfo, parseServicesList } from "../lib/brew.mjs"
 
 test("parseInstalledInfo parses Homebrew JSON v2 formulae and casks", () => {
   const sample = {
@@ -84,4 +84,24 @@ test("parseServicesList parses brew services JSON and sorts running services fir
   assert.equal(list[0].status, "started")
   assert.equal(list[1].exitCode, 1)
   assert.equal(list[2].user, "")
+})
+
+test("parseDoctorOutput parses healthy and warning outputs cleanly", () => {
+  const ok = parseDoctorOutput("Your system is ready to brew.\n", "", 0)
+  assert.equal(ok.healthy, true)
+  assert.deepEqual(ok.warnings, [])
+
+  const warnText = [
+    "Please note that these warnings are just used to help the Homebrew maintainers",
+    "Warning: Unbrewed header files were found in /usr/local/include.",
+    "If you didn't put them there on purpose they could cause problems.",
+    "",
+    "Warning: Broken symlinks were found. Remove them with `brew cleanup`:",
+    "  /opt/homebrew/bin/old-tool",
+  ].join("\n")
+  const bad = parseDoctorOutput("", warnText, 1)
+  assert.equal(bad.healthy, false)
+  assert.equal(bad.warnings.length, 2)
+  assert.match(bad.warnings[0].title, /Unbrewed header files/)
+  assert.match(bad.warnings[1].body, /old-tool/)
 })
