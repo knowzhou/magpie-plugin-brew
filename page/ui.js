@@ -1875,11 +1875,26 @@
       const active = (jobs || []).find((j) => j.status === "running" || j.status === "queued")
       if (active) watchJob(active)
     } catch {}
-    // Periodically detect newly brew-installed packages from Terminal while the page is alive
-    setInterval(() => {
-      if (state.options?.settings?.autoPushNew && !state.eventSource && !state.autoPushing) {
-        loadAll({ refresh: true, autoPush: true })
+    // Subscribe to server-pushed fs.watch events (Cellar / Caskroom / Taps / npm -g)
+    // for instant detection of terminal installs/uninstalls with zero periodic polling.
+    function connectEvents() {
+      let es
+      try {
+        es = new EventSource("./api/events")
+      } catch {
+        return
       }
-    }, 60_000)
+      es.addEventListener("inventory-changed", () => {
+        if (!state.eventSource && !state.autoPushing) {
+          state.lastAutoPushKey = ""
+          loadAll({ refresh: true, autoPush: true })
+        }
+      })
+      es.onerror = () => {
+        es.close()
+        setTimeout(connectEvents, 3000)
+      }
+    }
+    connectEvents()
   })()
 })()

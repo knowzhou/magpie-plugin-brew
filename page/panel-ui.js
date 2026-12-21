@@ -447,5 +447,24 @@
       const active = (jobs || []).find((j) => j.status === "running" || j.status === "queued")
       if (active) watchJob(active)
     } catch {}
+    function connectEvents() {
+      let es
+      try {
+        es = new EventSource("./api/events")
+      } catch {
+        return
+      }
+      es.addEventListener("inventory-changed", () => {
+        if (!state.es && !state.autoPushing) {
+          state.lastAutoPushKey = ""
+          load(true)
+        }
+      })
+      es.onerror = () => {
+        es.close()
+        setTimeout(connectEvents, 3000)
+      }
+    }
+    connectEvents()
   })()
 })()

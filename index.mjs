@@ -22,9 +22,11 @@ import {
   formatBrewfile,
   normalizeOptions,
 } from "./lib/sync.mjs"
+import { PackageWatcher } from "./lib/watcher.mjs"
 
 let stopActiveServer = null
 let activeScheduler = null
+let activeWatcher = null
 let autoSyncTimer = null
 
 const AUTO_SYNC_DELAY_MS = 5_000
@@ -38,6 +40,10 @@ function startPageService(opts) {
     activeScheduler.stop()
     activeScheduler = null
   }
+  if (activeWatcher) {
+    activeWatcher.stop()
+    activeWatcher = null
+  }
   if (stopActiveServer) {
     stopActiveServer()
     stopActiveServer = null
@@ -47,12 +53,23 @@ function startPageService(opts) {
     ? opts.port
     : (Number.isInteger(envPort) && envPort > 0 ? envPort : DEFAULT_PORT)
 
-  const { server, scheduler, runAutoInstallCheck } = createBrewServer({
+  const { server, scheduler, invalidateCache, runAutoInstallCheck, broadcastEvent } = createBrewServer({
     getInitialOptions: () => opts,
   })
   stopActiveServer = startListeningInBackground(server, port)
   activeScheduler = scheduler
   scheduler.configure(opts.schedule, { startTimers: process.env.MAGPIE_BREW_NO_AUTO_INSTALL !== "1" })
+
+  // Watch Cellar / Caskroom / Taps / global npm for instant terminal install/uninstall detection
+  if (process.env.MAGPIE_BREW_NO_WATCH !== "1") {
+    activeWatcher = new PackageWatcher({
+      onChange: (info) => {
+        invalidateCache()
+        broadcastEvent("inventory-changed", info)
+      },
+    })
+    activeWatcher.start()
+  }
 
   // Auto-install missing packages after a short delay (unref'd so short-lived CLI/test processes exit cleanly)
   if (opts.settings.autoInstallMissing && process.env.MAGPIE_BREW_NO_AUTO_INSTALL !== "1") {
@@ -71,6 +88,10 @@ function startPageService(opts) {
     if (activeScheduler) {
       activeScheduler.stop()
       activeScheduler = null
+    }
+    if (activeWatcher) {
+      activeWatcher.stop()
+      activeWatcher = null
     }
     if (stopActiveServer) {
       stopActiveServer()
