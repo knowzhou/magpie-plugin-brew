@@ -127,7 +127,7 @@ h3 { font-size: 13px; font-weight: 600; margin: 0; }
 }
 
 .tabs {
-  display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px;
+  display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 9px;
   background: var(--card); border: 1px solid var(--line); margin-bottom: 14px;
 }
 .tabs button {

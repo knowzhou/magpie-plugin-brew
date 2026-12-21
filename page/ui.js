@@ -162,6 +162,10 @@
       upgradeAll: (n) => `Upgrade all (${n})`,
       tabSync: "Sync",
       tabPackages: "Packages",
+      tabFormulae: "Formulae",
+      tabCasks: "Casks",
+      tabNpm: "npm (-g)",
+      tabTaps: "Taps",
       tabServices: "Services",
       tabSearch: "Search & Install",
       tabSchedule: "Schedule",
@@ -298,6 +302,10 @@
       upgradeAll: (n) => `全部更新 (${n})`,
       tabSync: "同步",
       tabPackages: "包管理",
+      tabFormulae: "Formulae",
+      tabCasks: "Casks",
+      tabNpm: "npm (-g)",
+      tabTaps: "Taps",
       tabServices: "服务",
       tabSearch: "搜索安装",
       tabSchedule: "定时任务",
@@ -434,6 +442,10 @@
       upgradeAll: (n) => `全部更新 (${n})`,
       tabSync: "同步",
       tabPackages: "套件管理",
+      tabFormulae: "Formulae",
+      tabCasks: "Casks",
+      tabNpm: "npm (-g)",
+      tabTaps: "Taps",
       tabServices: "服務",
       tabSearch: "搜尋安裝",
       tabSchedule: "排程任務",
@@ -570,6 +582,10 @@
       upgradeAll: (n) => `すべて更新 (${n})`,
       tabSync: "同期",
       tabPackages: "パッケージ管理",
+      tabFormulae: "Formulae",
+      tabCasks: "Casks",
+      tabNpm: "npm (-g)",
+      tabTaps: "Taps",
       tabServices: "サービス",
       tabSearch: "検索して導入",
       tabSchedule: "スケジュール",
@@ -713,7 +729,7 @@
 
   const state = {
     lang: navigator.language || "en",
-    tab: "installed",
+    tab: "formula",
     kindFilter: "all",
     filterText: "",
     options: null,
@@ -1054,87 +1070,75 @@
     }
 
     const q = state.filterText.trim().toLowerCase()
-    const k = state.kindFilter
+    const cat = ["formula", "cask", "npm", "tap"].includes(state.tab) ? state.tab : "formula"
+    const catKey = keyForKind(cat)
+    const k = (cat === "tap" && state.kindFilter === "outdated") ? "all" : state.kindFilter
 
     let rows = []
     if (k === "missing") {
-      for (const [kind, list] of [
-        ["tap", diff?.taps?.missing || []],
-        ["formula", diff?.formulae?.missing || []],
-        ["cask", diff?.casks?.missing || []],
-        ["npm", diff?.npm?.missing || []],
-      ]) {
-        for (const name of list) {
-          rows.push({
-            kind,
-            name,
-            version: "",
-            latest: "",
-            outdated: false,
-            desc: "",
-            installedLocally: false,
-            missing: true,
-          })
-        }
+      for (const name of diff?.[catKey]?.missing || []) {
+        rows.push({
+          kind: cat,
+          name,
+          version: "",
+          latest: "",
+          outdated: false,
+          desc: "",
+          installedLocally: false,
+          missing: true,
+        })
       }
     } else if (k === "ignored") {
       const localMap = new Map()
-      for (const f of inv.formulae || []) localMap.set(`formula:${f.name}`, { version: f.version, latest: f.latestVersion, outdated: f.outdated, desc: f.desc })
-      for (const c of inv.casks || []) localMap.set(`cask:${c.name}`, { displayName: c.displayName, version: c.version, latest: c.latestVersion, outdated: c.outdated, desc: c.desc })
-      for (const p of inv.npm?.packages || []) localMap.set(`npm:${p.name}`, { version: p.version, latest: p.latestVersion || "", outdated: Boolean(p.outdated), desc: p.desc || "" })
-      for (const tap of inv.taps || []) localMap.set(`tap:${tap}`, { version: "", latest: "", outdated: false, desc: "" })
+      if (cat === "formula") {
+        for (const f of inv.formulae || []) localMap.set(f.name, { version: f.version, latest: f.latestVersion, outdated: f.outdated, desc: f.desc })
+      } else if (cat === "cask") {
+        for (const c of inv.casks || []) localMap.set(c.name, { displayName: c.displayName, version: c.version, latest: c.latestVersion, outdated: c.outdated, desc: c.desc })
+      } else if (cat === "npm") {
+        for (const p of inv.npm?.packages || []) localMap.set(p.name, { version: p.version, latest: p.latestVersion || "", outdated: Boolean(p.outdated), desc: p.desc || "" })
+      } else if (cat === "tap") {
+        for (const tap of inv.taps || []) localMap.set(tap, { version: "", latest: "", outdated: false, desc: "" })
+      }
 
-      for (const [kind, list] of [
-        ["tap", opts.ignore.taps || []],
-        ["formula", opts.ignore.formulae || []],
-        ["cask", opts.ignore.casks || []],
-        ["npm", opts.ignore.npm || []],
-      ]) {
-        for (const name of list) {
-          const meta = localMap.get(`${kind}:${name}`)
-          rows.push({
-            kind,
-            name,
-            displayName: meta?.displayName || "",
-            version: meta?.version || "",
-            latest: meta?.latest || "",
-            outdated: Boolean(meta?.outdated),
-            desc: meta?.desc || "",
-            installedLocally: Boolean(meta),
-            ignored: true,
-          })
-        }
+      for (const name of opts.ignore[catKey] || []) {
+        const meta = localMap.get(name)
+        rows.push({
+          kind: cat,
+          name,
+          displayName: meta?.displayName || "",
+          version: meta?.version || "",
+          latest: meta?.latest || "",
+          outdated: Boolean(meta?.outdated),
+          desc: meta?.desc || "",
+          installedLocally: Boolean(meta),
+          ignored: true,
+        })
       }
-    } else {
-      if (k === "all" || k === "formula" || k === "outdated" || k === "synced") {
-        const list = (opts.settings.leavesOnly && k !== "synced")
-          ? inv.formulae.filter((f) => f.isLeaf || f.installedOnRequest)
-          : inv.formulae
-        for (const f of list) {
-          if (k === "outdated" && !f.outdated) continue
-          if (k === "synced" && !syncedSets.formula.has(f.name) && !syncedSets.formula.has(f.shortName)) continue
-          rows.push({ kind: "formula", name: f.name, version: f.version, latest: f.latestVersion, outdated: f.outdated, desc: f.desc, tap: f.tap, installedLocally: true })
-        }
+    } else if (cat === "formula") {
+      const list = (opts.settings.leavesOnly && k !== "synced")
+        ? inv.formulae.filter((f) => f.isLeaf || f.installedOnRequest)
+        : inv.formulae
+      for (const f of list) {
+        if (k === "outdated" && !f.outdated) continue
+        if (k === "synced" && !syncedSets.formula.has(f.name) && !syncedSets.formula.has(f.shortName)) continue
+        rows.push({ kind: "formula", name: f.name, version: f.version, latest: f.latestVersion, outdated: f.outdated, desc: f.desc, tap: f.tap, installedLocally: true })
       }
-      if (k === "all" || k === "cask" || k === "outdated" || k === "synced") {
-        for (const c of inv.casks) {
-          if (k === "outdated" && !c.outdated) continue
-          if (k === "synced" && !syncedSets.cask.has(c.name) && !syncedSets.cask.has(c.shortName)) continue
-          rows.push({ kind: "cask", name: c.name, displayName: c.displayName, version: c.version, latest: c.latestVersion, outdated: c.outdated, desc: c.desc, tap: c.tap, installedLocally: true })
-        }
+    } else if (cat === "cask") {
+      for (const c of inv.casks) {
+        if (k === "outdated" && !c.outdated) continue
+        if (k === "synced" && !syncedSets.cask.has(c.name) && !syncedSets.cask.has(c.shortName)) continue
+        rows.push({ kind: "cask", name: c.name, displayName: c.displayName, version: c.version, latest: c.latestVersion, outdated: c.outdated, desc: c.desc, tap: c.tap, installedLocally: true })
       }
-      if (k === "all" || k === "tap" || k === "synced") {
-        for (const tap of inv.taps) {
-          if (k === "synced" && !syncedSets.tap.has(tap)) continue
-          rows.push({ kind: "tap", name: tap, version: "", latest: "", outdated: false, desc: "", installedLocally: true })
-        }
+    } else if (cat === "npm") {
+      for (const pkg of inv.npm?.packages || []) {
+        if (k === "outdated" && !pkg.outdated) continue
+        if (k === "synced" && !syncedSets.npm.has(pkg.name)) continue
+        rows.push({ kind: "npm", name: pkg.name, version: pkg.version, latest: pkg.latestVersion || "", outdated: Boolean(pkg.outdated), desc: pkg.desc || "", installedLocally: true })
       }
-      if (k === "all" || k === "npm" || k === "outdated" || k === "synced") {
-        for (const pkg of inv.npm?.packages || []) {
-          if (k === "outdated" && !pkg.outdated) continue
-          if (k === "synced" && !syncedSets.npm.has(pkg.name)) continue
-          rows.push({ kind: "npm", name: pkg.name, version: pkg.version, latest: pkg.latestVersion || "", outdated: Boolean(pkg.outdated), desc: pkg.desc || "", installedLocally: true })
-        }
+    } else if (cat === "tap") {
+      for (const tap of inv.taps) {
+        if (k === "synced" && !syncedSets.tap.has(tap)) continue
+        rows.push({ kind: "tap", name: tap, version: "", latest: "", outdated: false, desc: "", installedLocally: true })
       }
     }
 
@@ -1147,6 +1151,7 @@
     }
 
     $("kindFilter").querySelectorAll("button").forEach((b) => {
+      if (b.dataset.kind === "outdated") b.hidden = cat === "tap"
       b.setAttribute("aria-selected", String(b.dataset.kind === k))
     })
 
@@ -1900,9 +1905,15 @@
     const tab = e.target.closest("button")?.dataset.tab
     if (!tab || tab === state.tab) return
     state.tab = tab
+    const isPkgTab = ["formula", "cask", "npm", "tap"].includes(tab)
     $("mainTabs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)))
-    for (const id of ["installed", "services", "schedule", "doctor", "config"]) {
+    $("panel-installed").hidden = !isPkgTab
+    for (const id of ["services", "schedule", "doctor", "config"]) {
       $(`panel-${id}`).hidden = id !== tab
+    }
+    if (isPkgTab) {
+      if (tab === "tap" && state.kindFilter === "outdated") state.kindFilter = "all"
+      renderInstalledTab()
     }
     if (tab === "services") {
       loadServices()

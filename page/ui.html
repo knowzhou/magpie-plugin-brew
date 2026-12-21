@@ -60,22 +60,21 @@
   <div class="diff-grid" id="diffContainer" hidden></div>
 
   <nav class="tabs" role="tablist" id="mainTabs">
-    <button type="button" role="tab" data-tab="installed" aria-selected="true" data-t="tabPackages">Packages</button>
+    <button type="button" role="tab" data-tab="formula" aria-selected="true" data-t="tabFormulae">Formulae</button>
+    <button type="button" role="tab" data-tab="cask" aria-selected="false" data-t="tabCasks">Casks</button>
+    <button type="button" role="tab" data-tab="npm" aria-selected="false" data-t="tabNpm">npm (-g)</button>
+    <button type="button" role="tab" data-tab="tap" aria-selected="false" data-t="tabTaps">Taps</button>
     <button type="button" role="tab" data-tab="services" aria-selected="false" data-t="tabServices">Services</button>
     <button type="button" role="tab" data-tab="schedule" aria-selected="false" data-t="tabSchedule">Schedule</button>
     <button type="button" role="tab" data-tab="doctor" aria-selected="false" data-t="tabDoctor">Doctor</button>
     <button type="button" role="tab" data-tab="config" aria-selected="false" data-t="tabConfig">Config</button>
   </nav>
 
-  <!-- TAB: PACKAGES -->
+  <!-- TAB: PACKAGES (Formulae / Casks / npm / Taps) -->
   <section class="panel" id="panel-installed">
     <div class="toolbar">
       <div class="seg" id="kindFilter">
         <button type="button" data-kind="all" aria-selected="true" data-t="all">All</button>
-        <button type="button" data-kind="formula" aria-selected="false" data-t="formulae">Formulae</button>
-        <button type="button" data-kind="cask" aria-selected="false" data-t="casks">Casks</button>
-        <button type="button" data-kind="tap" aria-selected="false" data-t="taps">Taps</button>
-        <button type="button" data-kind="npm" aria-selected="false" data-t="npmGlobal">npm (-g)</button>
         <button type="button" data-kind="missing" aria-selected="false" data-t="filterMissing">Missing</button>
         <button type="button" data-kind="synced" aria-selected="false" data-t="filterSynced">Synced</button>
         <button type="button" data-kind="ignored" aria-selected="false" data-t="filterIgnored">Ignored</button>
