@@ -4,6 +4,11 @@
   const statusEl = document.getElementById("status")
   try {
     const info = await magpie.ready
+    if (/win/i.test(navigator.platform || navigator.userAgent || "")) {
+      statusEl.textContent = ""
+      window.parent?.postMessage({ magpie: 1, method: "size", params: { height: 0 } }, "*")
+      return
+    }
     const lang = String(info?.lang || "").toLowerCase()
     if (lang.startsWith("zh-tw") || lang.startsWith("zh-hk") || lang.startsWith("zh-mo") || lang.includes("hant")) {
       statusEl.textContent = "正在連線 Brew 同步服務…"

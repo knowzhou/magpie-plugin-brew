@@ -108,6 +108,10 @@ function startPageService(opts) {
 }
 
 export const BrewSync = async (_input, rawOptions) => {
+  // Brew Sync is macOS-only; stay completely inactive on Windows (no server, watcher, scheduler, or tools).
+  if (process.platform === "win32") {
+    return {}
+  }
   const localPrefs = await loadLocalPrefs().catch(() => null)
   const opts = mergeLocalPrefs(normalizeOptions(rawOptions), localPrefs)
   const scheduler = startPageService(opts)

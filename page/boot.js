@@ -6,11 +6,24 @@
   try {
     const info = await magpie.ready
     const lang = String(info?.lang || "").toLowerCase()
-    if (lang.startsWith("zh-tw") || lang.startsWith("zh-hk") || lang.startsWith("zh-mo") || lang.includes("hant")) {
+    const isHant = lang.startsWith("zh-tw") || lang.startsWith("zh-hk") || lang.startsWith("zh-mo") || lang.includes("hant")
+    const isZh = !isHant && lang.startsWith("zh")
+    const isJa = lang.startsWith("ja")
+    if (/win/i.test(navigator.platform || navigator.userAgent || "")) {
+      statusEl.textContent = isHant
+        ? "Brew 同步僅支援 macOS，在 Windows 上不會生效。"
+        : isZh
+          ? "Brew 同步仅支持 macOS，在 Windows 上不会生效。"
+          : isJa
+            ? "Brew 同期は macOS 専用のため、Windows では無効です。"
+            : "Brew Sync is macOS-only and disabled on Windows."
+      return
+    }
+    if (isHant) {
       statusEl.textContent = "正在連線 Brew 同步服務…"
-    } else if (lang.startsWith("zh")) {
+    } else if (isZh) {
       statusEl.textContent = "正在连接 Brew 同步服务…"
-    } else if (lang.startsWith("ja")) {
+    } else if (isJa) {
       statusEl.textContent = "Brew 同期サービスに接続中…"
     }
     if (magpie.service) {

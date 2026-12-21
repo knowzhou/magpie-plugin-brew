@@ -64,3 +64,14 @@ test("index.mjs exports exactly one plugin factory and registers valid MCP tools
     assert.equal(typeof tool.execute, "function")
   }
 })
+
+test("BrewSync stays completely inactive on Windows (win32)", async () => {
+  const origDesc = Object.getOwnPropertyDescriptor(process, "platform")
+  Object.defineProperty(process, "platform", { value: "win32", configurable: true })
+  try {
+    const hooks = await pluginModule.BrewSync({}, { port: 43489 })
+    assert.deepEqual(hooks, {})
+  } finally {
+    Object.defineProperty(process, "platform", origDesc)
+  }
+})
