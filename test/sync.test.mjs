@@ -121,3 +121,20 @@ test("normalizeOptions enables autoInstallMissing and autoPushNew by default", (
   assert.equal(disabled.settings.autoInstallMissing, false)
   assert.equal(disabled.settings.autoPushNew, false)
 })
+
+test("computeDiff treats manifest formulae installed as dependencies as synced, not missing", () => {
+  const local = {
+    taps: [],
+    formulae: ["git"], // leaves only
+    allFormulae: ["git", "openjdk", "sqlite", "pcre2"], // includes dependencies
+    casks: [],
+    npm: [],
+  }
+  const opts = normalizeOptions({
+    manifest: { formulae: ["git", "openjdk", "sqlite", "ripgrep"] },
+  })
+  const diff = computeDiff(local, opts)
+  assert.deepEqual(diff.formulae.missing, ["ripgrep"])
+  assert.deepEqual(diff.formulae.synced, ["git", "openjdk", "sqlite"])
+  assert.deepEqual(diff.formulae.extra, [])
+})
