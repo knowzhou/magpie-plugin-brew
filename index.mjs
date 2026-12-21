@@ -17,6 +17,7 @@ import {
 } from "./lib/brew.mjs"
 import { assertValidNpmNames, runNpm, searchNpmPackages } from "./lib/npm.mjs"
 import { createBrewServer, startListeningInBackground } from "./lib/server.mjs"
+import { loadLocalPrefs, mergeLocalPrefs } from "./lib/state.mjs"
 import {
   buildManifest,
   computeDiff,
@@ -107,7 +108,8 @@ function startPageService(opts) {
 }
 
 export const BrewSync = async (_input, rawOptions) => {
-  const opts = normalizeOptions(rawOptions)
+  const localPrefs = await loadLocalPrefs().catch(() => null)
+  const opts = mergeLocalPrefs(normalizeOptions(rawOptions), localPrefs)
   const scheduler = startPageService(opts)
 
   return {

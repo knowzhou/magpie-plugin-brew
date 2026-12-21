@@ -207,7 +207,7 @@
       manifestEmpty: "No synced manifest yet. Click \"Merge Local → Manifest\" or \"Overwrite Manifest\" to save this Mac's packages into Magpie Sync.",
       manifestInfo: (by, at, t, f, c, n) => `Last updated${by ? ` on ${by}` : ""}${at ? ` at ${at}` : ""} · ${t} taps, ${f} formulae, ${c} casks, ${n} npm`,
       scheduleTitle: "Scheduled Tasks",
-      scheduleHint: "Run periodic Homebrew & npm maintenance automatically while Magpie is running. Schedule settings sync across Macs.",
+      scheduleHint: "Run periodic Homebrew & npm maintenance automatically while Magpie is running. Stored locally on this Mac.",
       schedEnabled: "Enable scheduled tasks",
       taskSyncMissing: "Sync missing packages",
       taskBrewUpdate: "brew update",
@@ -271,6 +271,7 @@
       noPackages: "No matching packages.",
       noBrew: "Homebrew was not found on this machine. Install Homebrew from https://brew.sh to manage and sync packages.",
       savedToast: "Saved to Magpie Sync manifest.",
+      savedLocalToast: "Saved local setting (this Mac only).",
       autoAddedToast: (a, r) => r > 0 && a > 0
         ? `Auto-synced local changes: +${a} added, -${r} removed from manifest.`
         : r > 0
@@ -345,7 +346,7 @@
       manifestEmpty: "尚未创建同步清单。点击「合并本机 → 清单」或「用本机覆盖清单」，即可通过 Magpie 同步到你的其他 Mac。",
       manifestInfo: (by, at, t, f, c, n) => `上次更新${by ? `于 ${by}` : ""}${at ? ` (${at})` : ""} · ${t} taps, ${f} formulae, ${c} casks, ${n} npm`,
       scheduleTitle: "定时任务",
-      scheduleHint: "Magpie 运行期间自动按周期执行 Homebrew 与 npm 全局包维护；定时配置同样会随 Magpie 同步到所有 Mac。",
+      scheduleHint: "Magpie 运行期间自动按周期执行 Homebrew 与 npm 全局包维护；定时与本地开关仅保存在当前 Mac，不跨设备同步。",
       schedEnabled: "启用定时任务",
       taskSyncMissing: "自动同步安装缺失包",
       taskBrewUpdate: "brew update（刷新索引）",
@@ -409,6 +410,7 @@
       noPackages: "没有匹配的包。",
       noBrew: "当前电脑未检测到 Homebrew，请先安装 Homebrew (https://brew.sh)。",
       savedToast: "已保存到 Magpie 同步清单。",
+      savedLocalToast: "已保存本机设置（仅对当前 Mac 生效）。",
       autoAddedToast: (a, r) => r > 0 && a > 0
         ? `已自动同步本机变更：新增 ${a} 项，移出 ${r} 项。`
         : r > 0
@@ -483,7 +485,7 @@
       manifestEmpty: "尚未建立同步清單。點擊「合併本機 → 清單」或「以本機覆蓋清單」，即可透過 Magpie 同步到你的其他 Mac。",
       manifestInfo: (by, at, t, f, c, n) => `上次更新${by ? `於 ${by}` : ""}${at ? ` (${at})` : ""} · ${t} taps, ${f} formulae, ${c} casks, ${n} npm`,
       scheduleTitle: "排程任務",
-      scheduleHint: "Magpie 執行期間自動依週期維護 Homebrew 與 npm 全域套件；排程設定會隨 Magpie 同步到所有 Mac。",
+      scheduleHint: "Magpie 執行期間自動依週期維護 Homebrew 與 npm 全域套件；排程與本機開關僅儲存於目前 Mac，不跨裝置同步。",
       schedEnabled: "啟用排程任務",
       taskSyncMissing: "自動同步安裝缺少套件",
       taskBrewUpdate: "brew update（重新整理索引）",
@@ -547,6 +549,7 @@
       noPackages: "沒有符合的套件。",
       noBrew: "目前電腦未偵測到 Homebrew，請先安裝 Homebrew (https://brew.sh)。",
       savedToast: "已儲存至 Magpie 同步清單。",
+      savedLocalToast: "已儲存本機設定（僅對目前 Mac 生效）。",
       autoAddedToast: (a, r) => r > 0 && a > 0
         ? `已自動同步本機變更：新增 ${a} 項，移出 ${r} 項。`
         : r > 0
@@ -621,7 +624,7 @@
       manifestEmpty: "同期マニフェストはまだありません。「ローカル → マニフェストへマージ」または「ローカルで上書き」をクリックして Magpie 同期へ保存してください。",
       manifestInfo: (by, at, t, f, c, n) => `最終更新${by ? ` (${by})` : ""}${at ? ` ${at}` : ""} · ${t} taps, ${f} formulae, ${c} casks, ${n} npm`,
       scheduleTitle: "定期タスク",
-      scheduleHint: "Magpie 実行中に Homebrew と npm グローバルパッケージを自動メンテナンスします。設定は Mac 間で同期されます。",
+      scheduleHint: "Magpie 実行中に Homebrew と npm グローバルパッケージを自動メンテナンスします。設定はこの Mac のみに保存されます。",
       schedEnabled: "定期タスクを有効にする",
       taskSyncMissing: "未インストールを自動同期",
       taskBrewUpdate: "brew update（インデックス更新）",
@@ -685,6 +688,7 @@
       noPackages: "一致するパッケージがありません。",
       noBrew: "この Mac に Homebrew が見つかりません。https://brew.sh からインストールしてください。",
       savedToast: "Magpie 同期マニフェストに保存しました。",
+      savedLocalToast: "ローカル設定を保存しました（この Mac のみ）。",
       autoAddedToast: (a, r) => r > 0 && a > 0
         ? `ローカル変更を自動同期しました（+${a} 追加 / -${r} 削除）。`
         : r > 0
@@ -721,7 +725,7 @@
 
   const state = {
     lang: navigator.language || "en",
-    tab: "sync",
+    tab: "installed",
     kindFilter: "all",
     filterText: "",
     options: null,
@@ -819,7 +823,7 @@
     $("tiles").replaceChildren(...tiles.map((item) => {
       const div = document.createElement("div")
       div.className = "tile" + (item.cls ? ` ${item.cls}` : "")
-      div.innerHTML = `<div class="k"></div><div class="v"></div><div class="s"></div>`
+      div.innerHTML = `<div class="tile-top"><div class="k"></div><div class="v"></div></div><div class="s"></div>`
       div.querySelector(".k").textContent = item.k
       div.querySelector(".v").textContent = item.v
       div.querySelector(".s").textContent = item.s
@@ -1031,15 +1035,8 @@
       right.append(b1, b2, b3)
     })
 
-    if (missingItems.length === 0 && extraItems.length === 0 && removedItems.length === 0 && removedRemotelyItems.length === 0) {
-      const card = document.createElement("div")
-      card.className = "card"
-      const p = document.createElement("p")
-      p.className = "empty"
-      p.textContent = t.allSyncedMsg(syncedItems.length)
-      card.append(p)
-      container.append(card)
-    }
+    const hasDiff = missingItems.length > 0 || extraItems.length > 0 || removedItems.length > 0 || removedRemotelyItems.length > 0
+    container.hidden = !hasDiff
   }
 
   function renderInstalledTab() {
@@ -1933,7 +1930,7 @@
     if (!tab || tab === state.tab) return
     state.tab = tab
     $("mainTabs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)))
-    for (const id of ["sync", "installed", "services", "schedule", "doctor", "config"]) {
+    for (const id of ["installed", "services", "schedule", "doctor", "config"]) {
       $(`panel-${id}`).hidden = id !== tab
     }
     if (tab === "services") {
@@ -2031,8 +2028,7 @@
   $("syncPrefs").addEventListener("change", async () => {
     const wasAutoInstall = Boolean(state.options?.settings?.autoInstallMissing)
     const wasAutoUninstall = state.options?.settings?.autoUninstallRemoved !== false
-    const next = structuredClone(state.options)
-    next.settings = {
+    const settings = {
       autoInstallMissing: $("prefAutoInstall").checked,
       autoUninstallRemoved: $("prefAutoUninstall").checked,
       autoPushNew: $("prefAutoPush").checked,
@@ -2043,10 +2039,16 @@
       includeNpm: $("prefNpm").checked,
     }
     state.lastAutoPushKey = ""
-    await saveOptions(next)
-    if ((!wasAutoInstall && next.settings.autoInstallMissing) || (!wasAutoUninstall && next.settings.autoUninstallRemoved)) {
-      const res = await api("./api/autosync/check", { method: "POST", body: { options: next } }).catch(() => null)
-      if (res?.triggered && res.job) watchJob(res.job)
+    try {
+      await api("./api/prefs", { method: "POST", body: { settings } })
+      showToast(L().savedLocalToast)
+      await loadAll({ refresh: false })
+      if ((!wasAutoInstall && settings.autoInstallMissing) || (!wasAutoUninstall && settings.autoUninstallRemoved)) {
+        const res = await api("./api/autosync/check", { method: "POST", body: { options: state.options } }).catch(() => null)
+        if (res?.triggered && res.job) watchJob(res.job)
+      }
+    } catch (err) {
+      showError(String(err?.message || err))
     }
   })
 
@@ -2064,8 +2066,7 @@
 
   async function saveSchedule() {
     if (!state.options) return
-    const next = structuredClone(state.options)
-    next.schedule = {
+    const schedule = {
       enabled: $("schedEnabled").checked,
       syncMissingHours: Number($("schedSyncMissing").value) || 0,
       brewUpdateHours: Number($("schedBrewUpdate").value) || 0,
@@ -2073,8 +2074,15 @@
       upgradeFormulaeOnly: $("schedFormulaeOnly").checked,
       npmUpgradeHours: Number($("schedNpmUpgrade").value) || 0,
     }
-    await saveOptions(next)
-    api("./api/schedule").then((s) => { state.scheduleStatus = s; renderScheduleTab() }).catch(() => {})
+    try {
+      const res = await api("./api/prefs", { method: "POST", body: { schedule } })
+      if (res.schedule) state.options.schedule = res.schedule
+      if (res.scheduleStatus) state.scheduleStatus = res.scheduleStatus
+      renderScheduleTab()
+      showToast(L().savedLocalToast)
+    } catch (err) {
+      showError(String(err?.message || err))
+    }
   }
 
   $("schedEnabled").addEventListener("change", saveSchedule)

@@ -28,29 +28,19 @@
   <div class="banner error" id="errBanner" hidden></div>
   <div class="banner ok" id="toastBanner" hidden></div>
 
-  <section class="tiles" id="tiles"></section>
-
-  <nav class="tabs" role="tablist" id="mainTabs">
-    <button type="button" role="tab" data-tab="sync" aria-selected="true" data-t="tabSync">Sync</button>
-    <button type="button" role="tab" data-tab="installed" aria-selected="false" data-t="tabPackages">Packages</button>
-    <button type="button" role="tab" data-tab="services" aria-selected="false" data-t="tabServices">Services</button>
-    <button type="button" role="tab" data-tab="schedule" aria-selected="false" data-t="tabSchedule">Schedule</button>
-    <button type="button" role="tab" data-tab="doctor" aria-selected="false" data-t="tabDoctor">Doctor</button>
-    <button type="button" role="tab" data-tab="config" aria-selected="false" data-t="tabConfig">Config</button>
-  </nav>
-
-  <!-- TAB: SYNC -->
-  <section class="panel" id="panel-sync">
-    <div class="card sync-card">
+  <!-- UNIFIED OVERVIEW & SYNC CARD -->
+  <section class="card overview-card">
+    <div class="tiles" id="tiles"></div>
+    <div class="overview-sync">
       <div class="sync-head">
-        <div>
+        <div class="sync-meta-wrap">
           <h2 data-t="manifestTitle">Magpie Synced Brew Manifest</h2>
           <p class="muted" id="manifestMeta"></p>
         </div>
         <div class="btn-row">
-          <button type="button" class="btn primary" id="btnPullMissing" data-t="pullMissing">Install Missing</button>
-          <button type="button" class="btn" id="btnPushMerge" data-t="pushMerge">Merge Local → Manifest</button>
-          <button type="button" class="btn" id="btnPushReplace" data-t="pushReplace">Overwrite Manifest</button>
+          <button type="button" class="btn primary small" id="btnPullMissing" data-t="pullMissing">Install Missing</button>
+          <button type="button" class="btn small" id="btnPushMerge" data-t="pushMerge">Merge Local → Manifest</button>
+          <button type="button" class="btn small" id="btnPushReplace" data-t="pushReplace">Overwrite Manifest</button>
         </div>
       </div>
 
@@ -65,12 +55,20 @@
         <label class="chk"><input type="checkbox" id="prefNpm"><span data-t="npmGlobal">npm (-g)</span></label>
       </div>
     </div>
-
-    <div class="diff-grid" id="diffContainer"></div>
   </section>
 
+  <div class="diff-grid" id="diffContainer" hidden></div>
+
+  <nav class="tabs" role="tablist" id="mainTabs">
+    <button type="button" role="tab" data-tab="installed" aria-selected="true" data-t="tabPackages">Packages</button>
+    <button type="button" role="tab" data-tab="services" aria-selected="false" data-t="tabServices">Services</button>
+    <button type="button" role="tab" data-tab="schedule" aria-selected="false" data-t="tabSchedule">Schedule</button>
+    <button type="button" role="tab" data-tab="doctor" aria-selected="false" data-t="tabDoctor">Doctor</button>
+    <button type="button" role="tab" data-tab="config" aria-selected="false" data-t="tabConfig">Config</button>
+  </nav>
+
   <!-- TAB: PACKAGES -->
-  <section class="panel" id="panel-installed" hidden>
+  <section class="panel" id="panel-installed">
     <div class="toolbar">
       <div class="seg" id="kindFilter">
         <button type="button" data-kind="all" aria-selected="true" data-t="all">All</button>

@@ -111,6 +111,7 @@
       taps: "Taps",
       outdated: "Outdated",
       saved: "Saved to Magpie Sync manifest.",
+      savedLocal: "Saved local setting (this Mac only).",
       noBrew: "Homebrew not found on this machine.",
       autoInstall: "Auto-install missing",
       autoPush: "Auto-add new",
@@ -131,6 +132,7 @@
       taps: "Taps",
       outdated: "可更新",
       saved: "已保存到 Magpie 同步清单。",
+      savedLocal: "已保存本机设置（仅对当前 Mac 生效）。",
       noBrew: "当前电脑未检测到 Homebrew。",
       autoInstall: "自动安装缺失包",
       autoPush: "新装自动入清单",
@@ -151,6 +153,7 @@
       taps: "Taps",
       outdated: "可更新",
       saved: "已儲存至 Magpie 同步清單。",
+      savedLocal: "已儲存本機設定（僅對目前 Mac 生效）。",
       noBrew: "目前電腦未偵測到 Homebrew。",
       autoInstall: "自動安裝缺少套件",
       autoPush: "新裝自動入清單",
@@ -171,6 +174,7 @@
       taps: "Taps",
       outdated: "更新あり",
       saved: "Magpie 同期マニフェストに保存しました。",
+      savedLocal: "ローカル設定を保存しました（この Mac のみ）。",
       noBrew: "この Mac に Homebrew が見つかりません。",
       autoInstall: "未導入を自動導入",
       autoPush: "新規導入を自動追加",
@@ -424,23 +428,21 @@
   }
   $("pAutoInstall").addEventListener("change", async () => {
     if (!state.options) return
-    const next = structuredClone(state.options)
-    next.settings.autoInstallMissing = $("pAutoInstall").checked
-    if (bridgeConnected) await callParent("options.set", { options: next })
-    showToast(L().saved)
+    const settings = { ...state.options.settings, autoInstallMissing: $("pAutoInstall").checked }
+    await api("./api/prefs", { method: "POST", body: { settings } })
+    showToast(L().savedLocal)
     await load(false)
-    if (next.settings.autoInstallMissing) {
-      const res = await api("./api/autosync/check", { method: "POST", body: { options: next } }).catch(() => null)
+    if (settings.autoInstallMissing) {
+      const res = await api("./api/autosync/check", { method: "POST", body: { options: state.options } }).catch(() => null)
       if (res?.triggered && res.job) watchJob(res.job)
     }
   })
   $("pAutoPush").addEventListener("change", async () => {
     if (!state.options) return
-    const next = structuredClone(state.options)
-    next.settings.autoPushNew = $("pAutoPush").checked
+    const settings = { ...state.options.settings, autoPushNew: $("pAutoPush").checked }
     state.lastAutoPushKey = ""
-    if (bridgeConnected) await callParent("options.set", { options: next })
-    showToast(L().saved)
+    await api("./api/prefs", { method: "POST", body: { settings } })
+    showToast(L().savedLocal)
     await load(false)
   })
 

@@ -265,4 +265,26 @@ test("HTTP service serves UI with macOS Wails frame-ancestors CSP and JSON/SSE e
   const cfgRes = await invoke(handler, { method: "GET", url: "/api/config" })
   assert.equal(cfgRes.status, 200)
   assert.equal(cfgRes.json().homebrew[0].key, "HOMEBREW_VERSION")
+
+  // 10. Local prefs API overrides settings/schedule locally without mutating synced manifest
+  const prefsRes = await invoke(handler, {
+    method: "POST",
+    url: "/api/prefs",
+    body: {
+      settings: { autoInstallMissing: false, autoUninstallRemoved: false, autoPushNew: false },
+      schedule: { enabled: false },
+    },
+  })
+  assert.equal(prefsRes.status, 200)
+  assert.equal(prefsRes.json().settings.autoInstallMissing, false)
+  assert.equal(prefsRes.json().schedule.enabled, false)
+
+  const diffWithLocalPrefs = await invoke(handler, {
+    method: "POST",
+    url: "/api/diff",
+    body: { options: { settings: { autoInstallMissing: true }, manifest: { formulae: ["git"] } } },
+  })
+  assert.equal(diffWithLocalPrefs.status, 200)
+  assert.equal(diffWithLocalPrefs.json().options.settings.autoInstallMissing, false)
+  assert.equal(diffWithLocalPrefs.json().options.schedule.enabled, false)
 })
