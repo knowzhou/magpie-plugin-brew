@@ -747,6 +747,7 @@
     toastTimer: null,
     lastAutoPushKey: "",
     autoPushing: false,
+    pluginVersion: "",
     uiVersion: "",
     onJobDone: null,
   }
@@ -793,6 +794,18 @@
 
     const env = inv.env || {}
     $("hostBadge").textContent = env.hostname || "macOS"
+    const verEl = $("verBadge")
+    if (verEl) {
+      if (state.pluginVersion || state.uiVersion) {
+        const vPart = state.pluginVersion ? `v${state.pluginVersion}` : ""
+        const hPart = state.uiVersion ? state.uiVersion.slice(0, 6) : ""
+        verEl.textContent = vPart && hPart ? `${vPart} · ${hPart}` : (vPart || hPart)
+        verEl.title = `Brew Sync ${vPart}${state.uiVersion ? ` (UI ${state.uiVersion})` : ""}`.trim()
+        verEl.hidden = false
+      } else {
+        verEl.hidden = true
+      }
+    }
     const npmVer = inv.npm?.installed ? ` · npm ${inv.npm.version || ""}` : ""
     $("subtitle").textContent = env.installed
       ? `Homebrew ${env.version || ""}${npmVer} · ${env.prefix || ""} · ${env.platform}/${env.arch}`
@@ -1632,6 +1645,7 @@
         method: "POST",
         body: { options: savedOpts, refresh },
       })
+      if (data.pluginVersion) state.pluginVersion = data.pluginVersion
       if (data.uiVersion) {
         if (state.uiVersion && state.uiVersion !== data.uiVersion) {
           const nextUrl = new URL(window.location.href)
