@@ -1812,9 +1812,18 @@
       try { await onDone(jobData) } catch {}
     }
     await loadAll({ refresh: true })
+    if (jobData?.status === "succeeded") {
+      clearTimeout(state.jobCloseTimer)
+      state.jobCloseTimer = setTimeout(() => {
+        state.jobCloseTimer = null
+        if (!state.eventSource) $("jobDrawer").hidden = true
+      }, 1200)
+    }
   }
 
   function watchJob(job, onDone = null) {
+    clearTimeout(state.jobCloseTimer)
+    state.jobCloseTimer = null
     if (state.eventSource) {
       state.eventSource.close()
       state.eventSource = null
@@ -2182,6 +2191,8 @@
     await api(`./api/jobs/${state.activeJobId}/cancel`, { method: "POST" }).catch(() => {})
   }
   $("btnCloseJob").onclick = () => {
+    clearTimeout(state.jobCloseTimer)
+    state.jobCloseTimer = null
     $("jobDrawer").hidden = true
   }
 

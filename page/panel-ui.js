@@ -322,6 +322,8 @@
   }
 
   function watchJob(job) {
+    clearTimeout(state.jobCloseTimer)
+    state.jobCloseTimer = null
     if (state.es) { state.es.close(); state.es = null }
     state.activeJobId = job.id
     $("pJob").hidden = false
@@ -355,10 +357,22 @@
     es.addEventListener("done", (ev) => {
       if (finished) return
       finished = true
-      updateHead(JSON.parse(ev.data))
+      const doneJob = JSON.parse(ev.data)
+      updateHead(doneJob)
       es.close()
       state.es = null
-      load(true)
+      load(true).then(() => {
+        if (doneJob?.status === "succeeded") {
+          clearTimeout(state.jobCloseTimer)
+          state.jobCloseTimer = setTimeout(() => {
+            state.jobCloseTimer = null
+            if (!state.es) {
+              $("pJob").hidden = true
+              postSize()
+            }
+          }, 1200)
+        }
+      })
     })
     es.onerror = async () => {
       es.close()
