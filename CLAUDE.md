@@ -29,6 +29,8 @@
 7. **Tap vs package diffing**: `computeDiff` matches tap-qualified formulae/casks by `shortName` (`matchShort: true`), but **never** taps (`matchShort: false`), since distinct taps commonly end in `/tap`.
 8. **4-language i18n**: Keep `en`, `zh`, `zh-TW`, and `ja` in sync across `package.json` (`magpie.summary`, `titles`), `README*.md`, `page/ui.js`, `page/panel-ui.js`, `page/boot.js`, and `page/panel-boot.js`.
 9. **No native modal dialogs**: Never call `window.confirm`, `window.alert`, or `window.prompt` in `page/*.js`—Magpie's `sandbox="allow-scripts"` iframe omits `allow-modals` and silently returns `false`. Use the in-page `#confirmModal` dialog instead.
+10. **Bump `package.json` version on every release commit**: Every commit pushed to `main` that changes plugin code or UI MUST bump `"version"` in `package.json` (SemVer: `x.y.z` — patch for fixes/tweaks, minor for new features, major for breaking changes) so the UI header badge (`vX.Y.Z`) and Magpie's plugin list always clearly reflect the latest installed version. Sync updates to Magpie via `git push` + `magpie plugin update` (never manually copy files into `~/.config/magpie/plugins/node_modules/`).
+11. **Per-Mac local preferences & Windows no-op**: Keep local switches (`settings`, `schedule`) in `~/.cache/magpie-plugin-brew/local-prefs.json` via `/api/prefs` (never sync them across Macs via `options.set`; only `manifest` and `ignore` sync). Stay completely inactive on Windows (`process.platform === "win32"` returns `{}`).
 
 ## Commands
 
