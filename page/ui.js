@@ -161,6 +161,7 @@
       formulae: "Formulae",
       casks: "Casks",
       npmGlobal: "npm (-g)",
+      filterMissing: "Missing",
       filterSynced: "Synced",
       filterIgnored: "Ignored",
       all: "All",
@@ -224,6 +225,7 @@
       ignore: "Ignore",
       unignore: "Restore",
       syncedBadge: "Synced",
+      missingBadge: "Missing",
       ignoredBadge: "Ignored",
       allSyncedMsg: (n) => `Everything is in sync (${n} synced). View all synced & ignored items in Packages.`,
       noPackages: "No matching packages.",
@@ -267,6 +269,7 @@
       formulae: "Formulae",
       casks: "Casks",
       npmGlobal: "npm (-g)",
+      filterMissing: "缺失包",
       filterSynced: "已同步",
       filterIgnored: "已忽略",
       all: "全部",
@@ -330,6 +333,7 @@
       ignore: "忽略",
       unignore: "取消忽略",
       syncedBadge: "已同步",
+      missingBadge: "缺失",
       ignoredBadge: "已忽略",
       allSyncedMsg: (n) => `全部已同步（共 ${n} 项）。可在「包管理」中查看已同步和已忽略的包。`,
       noPackages: "没有匹配的包。",
@@ -373,6 +377,7 @@
       formulae: "Formulae",
       casks: "Casks",
       npmGlobal: "npm (-g)",
+      filterMissing: "缺少套件",
       filterSynced: "已同步",
       filterIgnored: "已忽略",
       all: "全部",
@@ -436,6 +441,7 @@
       ignore: "忽略",
       unignore: "取消忽略",
       syncedBadge: "已同步",
+      missingBadge: "缺少",
       ignoredBadge: "已忽略",
       allSyncedMsg: (n) => `已全部同步（共 ${n} 項）。可在「套件管理」中檢視已同步與已忽略的套件。`,
       noPackages: "沒有符合的套件。",
@@ -479,6 +485,7 @@
       formulae: "Formulae",
       casks: "Casks",
       npmGlobal: "npm (-g)",
+      filterMissing: "未導入",
       filterSynced: "同期済み",
       filterIgnored: "無視済み",
       all: "すべて",
@@ -542,6 +549,7 @@
       ignore: "無視",
       unignore: "無視解除",
       syncedBadge: "同期済み",
+      missingBadge: "未導入",
       ignoredBadge: "無視済み",
       allSyncedMsg: (n) => `すべて同期済みです（${n} 件）。同期済み・無視済みの一覧は「パッケージ管理」で確認できます。`,
       noPackages: "一致するパッケージがありません。",
@@ -874,7 +882,27 @@
     const k = state.kindFilter
 
     let rows = []
-    if (k === "ignored") {
+    if (k === "missing") {
+      for (const [kind, list] of [
+        ["tap", diff?.taps?.missing || []],
+        ["formula", diff?.formulae?.missing || []],
+        ["cask", diff?.casks?.missing || []],
+        ["npm", diff?.npm?.missing || []],
+      ]) {
+        for (const name of list) {
+          rows.push({
+            kind,
+            name,
+            version: "",
+            latest: "",
+            outdated: false,
+            desc: "",
+            installedLocally: false,
+            missing: true,
+          })
+        }
+      }
+    } else if (k === "ignored") {
       const localMap = new Map()
       for (const f of inv.formulae || []) localMap.set(`formula:${f.name}`, { version: f.version, latest: f.latestVersion, outdated: f.outdated, desc: f.desc })
       for (const c of inv.casks || []) localMap.set(`cask:${c.name}`, { displayName: c.displayName, version: c.version, latest: c.latestVersion, outdated: c.outdated, desc: c.desc })
@@ -976,7 +1004,12 @@
       }
       const isIgnored = r.ignored || ignoreSets[r.kind]?.has(r.name)
       const inManifest = manifestSets[r.kind]?.has(r.name)
-      if (isIgnored) {
+      if (r.missing) {
+        const badge = document.createElement("span")
+        badge.className = "pill err"
+        badge.textContent = t.missingBadge
+        top.append(badge)
+      } else if (isIgnored) {
         const badge = document.createElement("span")
         badge.className = "pill warn"
         badge.textContent = t.ignoredBadge
@@ -999,7 +1032,27 @@
 
       const acts = document.createElement("div")
       acts.className = "btn-row"
-      if (isIgnored) {
+      if (r.missing) {
+        const instBtn = document.createElement("button")
+        instBtn.type = "button"
+        instBtn.className = "btn small primary"
+        instBtn.textContent = t.install
+        instBtn.onclick = () => runJob("/api/install", { packages: [r.name], kind: r.kind })
+
+        const igBtn = document.createElement("button")
+        igBtn.type = "button"
+        igBtn.className = "btn small"
+        igBtn.textContent = t.ignore
+        igBtn.onclick = () => toggleIgnore(r.kind, r.name, true)
+
+        const rmBtn = document.createElement("button")
+        rmBtn.type = "button"
+        rmBtn.className = "btn small"
+        rmBtn.textContent = t.removeFromManifest
+        rmBtn.onclick = () => mutateManifest(r.kind, r.name, false)
+
+        acts.append(instBtn, igBtn, rmBtn)
+      } else if (isIgnored) {
         const restoreBtn = document.createElement("button")
         restoreBtn.type = "button"
         restoreBtn.className = "btn small"
