@@ -32,7 +32,7 @@
 
   <nav class="tabs" role="tablist" id="mainTabs">
     <button type="button" role="tab" data-tab="sync" aria-selected="true" data-t="tabSync">Sync</button>
-    <button type="button" role="tab" data-tab="installed" aria-selected="false" data-t="tabInstalled">Installed</button>
+    <button type="button" role="tab" data-tab="installed" aria-selected="false" data-t="tabPackages">Packages</button>
     <button type="button" role="tab" data-tab="search" aria-selected="false" data-t="tabSearch">Search &amp; Install</button>
     <button type="button" role="tab" data-tab="schedule" aria-selected="false" data-t="tabSchedule">Schedule</button>
     <button type="button" role="tab" data-tab="brewfile" aria-selected="false" data-t="tabBrewfile">Brewfile</button>
@@ -67,7 +67,7 @@
     <div class="diff-grid" id="diffContainer"></div>
   </section>
 
-  <!-- TAB: INSTALLED -->
+  <!-- TAB: PACKAGES -->
   <section class="panel" id="panel-installed" hidden>
     <div class="toolbar">
       <div class="seg" id="kindFilter">
@@ -76,6 +76,8 @@
         <button type="button" data-kind="cask" aria-selected="false" data-t="casks">Casks</button>
         <button type="button" data-kind="tap" aria-selected="false" data-t="taps">Taps</button>
         <button type="button" data-kind="npm" aria-selected="false" data-t="npmGlobal">npm (-g)</button>
+        <button type="button" data-kind="synced" aria-selected="false" data-t="filterSynced">Synced</button>
+        <button type="button" data-kind="ignored" aria-selected="false" data-t="filterIgnored">Ignored</button>
         <button type="button" data-kind="outdated" aria-selected="false" data-t="outdated">Outdated</button>
       </div>
       <input type="search" class="input" id="installedSearch" placeholder="Filter packages…">

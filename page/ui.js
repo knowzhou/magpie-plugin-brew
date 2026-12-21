@@ -142,7 +142,7 @@
       brewUpdate: "brew update",
       upgradeAll: (n) => `Upgrade all (${n})`,
       tabSync: "Sync",
-      tabInstalled: "Installed",
+      tabPackages: "Packages",
       tabSearch: "Search & Install",
       tabSchedule: "Schedule",
       tabBrewfile: "Brewfile",
@@ -158,6 +158,8 @@
       formulae: "Formulae",
       casks: "Casks",
       npmGlobal: "npm (-g)",
+      filterSynced: "Synced",
+      filterIgnored: "Ignored",
       all: "All",
       outdated: "Outdated",
       search: "Search",
@@ -207,6 +209,8 @@
       ignore: "Ignore",
       unignore: "Restore",
       syncedBadge: "Synced",
+      ignoredBadge: "Ignored",
+      allSyncedMsg: (n) => `Everything is in sync (${n} synced). View all synced & ignored items in Packages.`,
       noPackages: "No matching packages.",
       noBrew: "Homebrew was not found on this machine. Install Homebrew from https://brew.sh to manage and sync packages.",
       savedToast: "Saved to Magpie Sync manifest.",
@@ -229,7 +233,7 @@
       brewUpdate: "brew update",
       upgradeAll: (n) => `全部更新 (${n})`,
       tabSync: "同步",
-      tabInstalled: "已安装",
+      tabPackages: "包管理",
       tabSearch: "搜索安装",
       tabSchedule: "定时任务",
       tabBrewfile: "Brewfile",
@@ -245,6 +249,8 @@
       formulae: "Formulae",
       casks: "Casks",
       npmGlobal: "npm (-g)",
+      filterSynced: "已同步",
+      filterIgnored: "已忽略",
       all: "全部",
       outdated: "可更新",
       search: "搜索",
@@ -294,6 +300,8 @@
       ignore: "忽略",
       unignore: "取消忽略",
       syncedBadge: "已同步",
+      ignoredBadge: "已忽略",
+      allSyncedMsg: (n) => `全部已同步（共 ${n} 项）。可在「包管理」中查看已同步和已忽略的包。`,
       noPackages: "没有匹配的包。",
       noBrew: "当前电脑未检测到 Homebrew，请先安装 Homebrew (https://brew.sh)。",
       savedToast: "已保存到 Magpie 同步清单。",
@@ -316,7 +324,7 @@
       brewUpdate: "brew update",
       upgradeAll: (n) => `全部更新 (${n})`,
       tabSync: "同步",
-      tabInstalled: "已安裝",
+      tabPackages: "套件管理",
       tabSearch: "搜尋安裝",
       tabSchedule: "排程任務",
       tabBrewfile: "Brewfile",
@@ -332,6 +340,8 @@
       formulae: "Formulae",
       casks: "Casks",
       npmGlobal: "npm (-g)",
+      filterSynced: "已同步",
+      filterIgnored: "已忽略",
       all: "全部",
       outdated: "可更新",
       search: "搜尋",
@@ -381,6 +391,8 @@
       ignore: "忽略",
       unignore: "取消忽略",
       syncedBadge: "已同步",
+      ignoredBadge: "已忽略",
+      allSyncedMsg: (n) => `已全部同步（共 ${n} 項）。可在「套件管理」中檢視已同步與已忽略的套件。`,
       noPackages: "沒有符合的套件。",
       noBrew: "目前電腦未偵測到 Homebrew，請先安裝 Homebrew (https://brew.sh)。",
       savedToast: "已儲存至 Magpie 同步清單。",
@@ -403,7 +415,7 @@
       brewUpdate: "brew update",
       upgradeAll: (n) => `すべて更新 (${n})`,
       tabSync: "同期",
-      tabInstalled: "インストール済み",
+      tabPackages: "パッケージ管理",
       tabSearch: "検索して導入",
       tabSchedule: "スケジュール",
       tabBrewfile: "Brewfile",
@@ -419,6 +431,8 @@
       formulae: "Formulae",
       casks: "Casks",
       npmGlobal: "npm (-g)",
+      filterSynced: "同期済み",
+      filterIgnored: "無視済み",
       all: "すべて",
       outdated: "更新あり",
       search: "検索",
@@ -468,6 +482,8 @@
       ignore: "無視",
       unignore: "無視解除",
       syncedBadge: "同期済み",
+      ignoredBadge: "無視済み",
+      allSyncedMsg: (n) => `すべて同期済みです（${n} 件）。同期済み・無視済みの一覧は「パッケージ管理」で確認できます。`,
       noPackages: "一致するパッケージがありません。",
       noBrew: "この Mac に Homebrew が見つかりません。https://brew.sh からインストールしてください。",
       savedToast: "Magpie 同期マニフェストに保存しました。",
@@ -755,27 +771,22 @@
       right.append(b1, b2, b3)
     })
 
-    makeSection(t.syncedTitle(syncedItems.length), syncedItems, (right, item) => {
-      const pill = document.createElement("span")
-      pill.className = "pill ok"
-      pill.textContent = t.syncedBadge
-      right.append(pill)
-    })
-
-    makeSection(t.ignoredTitle(ignoredItems.length), ignoredItems, (right, item) => {
-      const b = document.createElement("button")
-      b.type = "button"
-      b.className = "btn small"
-      b.textContent = t.unignore
-      b.onclick = () => toggleIgnore(item.kind, item.name, false)
-      right.append(b)
-    })
+    if (missingItems.length === 0 && extraItems.length === 0) {
+      const card = document.createElement("div")
+      card.className = "card"
+      const p = document.createElement("p")
+      p.className = "empty"
+      p.textContent = t.allSyncedMsg(syncedItems.length)
+      card.append(p)
+      container.append(card)
+    }
   }
 
   function renderInstalledTab() {
     const t = L()
     const inv = state.inventory
     const opts = state.options
+    const diff = state.diff
     if (!inv || !opts) return
 
     const manifestSets = {
@@ -784,34 +795,80 @@
       cask: new Set(opts.manifest.casks),
       npm: new Set(opts.manifest.npm || []),
     }
+    const ignoreSets = {
+      tap: new Set(opts.ignore.taps),
+      formula: new Set(opts.ignore.formulae),
+      cask: new Set(opts.ignore.casks),
+      npm: new Set(opts.ignore.npm || []),
+    }
+    const syncedSets = {
+      tap: new Set(diff?.taps?.synced || []),
+      formula: new Set(diff?.formulae?.synced || []),
+      cask: new Set(diff?.casks?.synced || []),
+      npm: new Set(diff?.npm?.synced || []),
+    }
 
     const q = state.filterText.trim().toLowerCase()
     const k = state.kindFilter
 
     let rows = []
-    if (k === "all" || k === "formula" || k === "outdated") {
-      const list = opts.settings.leavesOnly
-        ? inv.formulae.filter((f) => f.isLeaf || f.installedOnRequest)
-        : inv.formulae
-      for (const f of list) {
-        if (k === "outdated" && !f.outdated) continue
-        rows.push({ kind: "formula", name: f.name, version: f.version, latest: f.latestVersion, outdated: f.outdated, desc: f.desc, tap: f.tap })
+    if (k === "ignored") {
+      const localMap = new Map()
+      for (const f of inv.formulae || []) localMap.set(`formula:${f.name}`, { version: f.version, latest: f.latestVersion, outdated: f.outdated, desc: f.desc })
+      for (const c of inv.casks || []) localMap.set(`cask:${c.name}`, { displayName: c.displayName, version: c.version, latest: c.latestVersion, outdated: c.outdated, desc: c.desc })
+      for (const p of inv.npm?.packages || []) localMap.set(`npm:${p.name}`, { version: p.version, latest: "", outdated: false, desc: "" })
+      for (const tap of inv.taps || []) localMap.set(`tap:${tap}`, { version: "", latest: "", outdated: false, desc: "" })
+
+      for (const [kind, list] of [
+        ["tap", opts.ignore.taps || []],
+        ["formula", opts.ignore.formulae || []],
+        ["cask", opts.ignore.casks || []],
+        ["npm", opts.ignore.npm || []],
+      ]) {
+        for (const name of list) {
+          const meta = localMap.get(`${kind}:${name}`)
+          rows.push({
+            kind,
+            name,
+            displayName: meta?.displayName || "",
+            version: meta?.version || "",
+            latest: meta?.latest || "",
+            outdated: Boolean(meta?.outdated),
+            desc: meta?.desc || "",
+            installedLocally: Boolean(meta),
+            ignored: true,
+          })
+        }
       }
-    }
-    if (k === "all" || k === "cask" || k === "outdated") {
-      for (const c of inv.casks) {
-        if (k === "outdated" && !c.outdated) continue
-        rows.push({ kind: "cask", name: c.name, displayName: c.displayName, version: c.version, latest: c.latestVersion, outdated: c.outdated, desc: c.desc, tap: c.tap })
+    } else {
+      if (k === "all" || k === "formula" || k === "outdated" || k === "synced") {
+        const list = (opts.settings.leavesOnly && k !== "synced")
+          ? inv.formulae.filter((f) => f.isLeaf || f.installedOnRequest)
+          : inv.formulae
+        for (const f of list) {
+          if (k === "outdated" && !f.outdated) continue
+          if (k === "synced" && !syncedSets.formula.has(f.name) && !syncedSets.formula.has(f.shortName)) continue
+          rows.push({ kind: "formula", name: f.name, version: f.version, latest: f.latestVersion, outdated: f.outdated, desc: f.desc, tap: f.tap, installedLocally: true })
+        }
       }
-    }
-    if (k === "all" || k === "tap") {
-      for (const tap of inv.taps) {
-        rows.push({ kind: "tap", name: tap, version: "", latest: "", outdated: false, desc: "" })
+      if (k === "all" || k === "cask" || k === "outdated" || k === "synced") {
+        for (const c of inv.casks) {
+          if (k === "outdated" && !c.outdated) continue
+          if (k === "synced" && !syncedSets.cask.has(c.name) && !syncedSets.cask.has(c.shortName)) continue
+          rows.push({ kind: "cask", name: c.name, displayName: c.displayName, version: c.version, latest: c.latestVersion, outdated: c.outdated, desc: c.desc, tap: c.tap, installedLocally: true })
+        }
       }
-    }
-    if (k === "all" || k === "npm") {
-      for (const pkg of inv.npm?.packages || []) {
-        rows.push({ kind: "npm", name: pkg.name, version: pkg.version, latest: "", outdated: false, desc: "" })
+      if (k === "all" || k === "tap" || k === "synced") {
+        for (const tap of inv.taps) {
+          if (k === "synced" && !syncedSets.tap.has(tap)) continue
+          rows.push({ kind: "tap", name: tap, version: "", latest: "", outdated: false, desc: "", installedLocally: true })
+        }
+      }
+      if (k === "all" || k === "npm" || k === "synced") {
+        for (const pkg of inv.npm?.packages || []) {
+          if (k === "synced" && !syncedSets.npm.has(pkg.name)) continue
+          rows.push({ kind: "npm", name: pkg.name, version: pkg.version, latest: "", outdated: false, desc: "", installedLocally: true })
+        }
       }
     }
 
@@ -855,7 +912,14 @@
         ver.textContent = r.outdated && r.latest ? `${r.version} → ${r.latest}` : r.version
         top.append(ver)
       }
-      if (manifestSets[r.kind]?.has(r.name)) {
+      const isIgnored = r.ignored || ignoreSets[r.kind]?.has(r.name)
+      const inManifest = manifestSets[r.kind]?.has(r.name)
+      if (isIgnored) {
+        const badge = document.createElement("span")
+        badge.className = "pill warn"
+        badge.textContent = t.ignoredBadge
+        top.append(badge)
+      } else if (inManifest) {
         const badge = document.createElement("span")
         badge.className = "pill ok"
         badge.textContent = t.syncedBadge
@@ -873,28 +937,45 @@
 
       const acts = document.createElement("div")
       acts.className = "btn-row"
-      if (r.outdated || r.kind === "npm") {
-        const up = document.createElement("button")
-        up.type = "button"
-        up.className = r.outdated ? "btn small primary" : "btn small"
-        up.textContent = t.upgrade
-        up.onclick = () => runJob("/api/upgrade", { packages: [r.name], kind: r.kind })
-        acts.append(up)
-      }
-      const inManifest = manifestSets[r.kind]?.has(r.name)
-      const mfBtn = document.createElement("button")
-      mfBtn.type = "button"
-      mfBtn.className = "btn small"
-      mfBtn.textContent = inManifest ? t.removeFromManifest : t.addToManifest
-      mfBtn.onclick = () => mutateManifest(r.kind, r.name, !inManifest)
-      acts.append(mfBtn)
+      if (isIgnored) {
+        const restoreBtn = document.createElement("button")
+        restoreBtn.type = "button"
+        restoreBtn.className = "btn small"
+        restoreBtn.textContent = t.unignore
+        restoreBtn.onclick = () => toggleIgnore(r.kind, r.name, false)
+        acts.append(restoreBtn)
+      } else {
+        if (r.outdated || r.kind === "npm") {
+          const up = document.createElement("button")
+          up.type = "button"
+          up.className = r.outdated ? "btn small primary" : "btn small"
+          up.textContent = t.upgrade
+          up.onclick = () => runJob("/api/upgrade", { packages: [r.name], kind: r.kind })
+          acts.append(up)
+        }
+        const mfBtn = document.createElement("button")
+        mfBtn.type = "button"
+        mfBtn.className = "btn small"
+        mfBtn.textContent = inManifest ? t.removeFromManifest : t.addToManifest
+        mfBtn.onclick = () => mutateManifest(r.kind, r.name, !inManifest)
+        acts.append(mfBtn)
 
-      const unBtn = document.createElement("button")
-      unBtn.type = "button"
-      unBtn.className = "btn small danger"
-      unBtn.textContent = t.uninstall
-      unBtn.onclick = () => confirmAndUninstall(r.kind, r.name)
-      acts.append(unBtn)
+        const igBtn = document.createElement("button")
+        igBtn.type = "button"
+        igBtn.className = "btn small"
+        igBtn.textContent = t.ignore
+        igBtn.onclick = () => toggleIgnore(r.kind, r.name, true)
+        acts.append(igBtn)
+      }
+
+      if (r.installedLocally) {
+        const unBtn = document.createElement("button")
+        unBtn.type = "button"
+        unBtn.className = "btn small danger"
+        unBtn.textContent = t.uninstall
+        unBtn.onclick = () => confirmAndUninstall(r.kind, r.name)
+        acts.append(unBtn)
+      }
 
       li.append(info, acts)
       return li
