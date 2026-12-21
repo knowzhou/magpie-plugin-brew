@@ -96,17 +96,34 @@
   }
 
   async function copyText(text) {
+    const str = String(text || "")
+    if (!str) return false
     if (bridgeConnected) {
       try {
-        await callParent("text.copy", { text })
+        await callParent("text.copy", { text: str })
         return true
       } catch {}
     }
     if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text)
-      return true
+      try {
+        await navigator.clipboard.writeText(str)
+        return true
+      } catch {}
     }
-    return false
+    try {
+      const ta = document.createElement("textarea")
+      ta.value = str
+      ta.style.position = "fixed"
+      ta.style.opacity = "0"
+      document.body.append(ta)
+      ta.focus()
+      ta.select()
+      const ok = document.execCommand("copy")
+      ta.remove()
+      return ok
+    } catch {
+      return false
+    }
   }
 
   // --- API helper with automatic retry across brief plugin-host restarts ---
@@ -254,6 +271,9 @@
           ? `Auto-removed ${r} locally uninstalled package(s) from synced manifest.`
           : `Auto-added ${a} newly installed package(s) to synced manifest.`,
       copiedToast: "Copied to clipboard.",
+      copyFailedToast: "Nothing to copy or clipboard blocked.",
+      exportedBfToast: (n) => `Generated Brewfile (${n} lines).`,
+      emptyBfToast: "No tap, brew, or cask entries found in Brewfile.",
       importedToast: (n) => `Imported ${n} item(s) into synced manifest.`,
       confirmOverwrite: "Overwrite the synced manifest with this Mac's current Homebrew packages? Packages only on other Macs will be removed from the manifest.",
       confirmUninstall: (name) => `Uninstall "${name}" from this Mac?`,
@@ -383,6 +403,9 @@
           ? `已自动将本机卸载的 ${r} 个包从同步清单移除。`
           : `已自动将 ${a} 个新安装包加入同步清单。`,
       copiedToast: "已复制到剪贴板。",
+      copyFailedToast: "无可复制内容或剪贴板受限。",
+      exportedBfToast: (n) => `已生成 Brewfile（共 ${n} 行）。`,
+      emptyBfToast: "未在 Brewfile 中解析到 tap / brew / cask 条目。",
       importedToast: (n) => `已导入 ${n} 项到同步清单。`,
       confirmOverwrite: "确定用当前 Mac 的 Homebrew 列表覆盖同步清单吗？其他 Mac 独有的包将从清单中移除。",
       confirmUninstall: (name) => `确定从当前 Mac 卸载「${name}」吗？`,
@@ -512,6 +535,9 @@
           ? `已自動將本機解除安裝的 ${r} 個套件從同步清單移除。`
           : `已自動將 ${a} 個新安裝套件加入同步清單。`,
       copiedToast: "已複製到剪貼簿。",
+      copyFailedToast: "無可複製內容或剪貼簿受限。",
+      exportedBfToast: (n) => `已產生 Brewfile（共 ${n} 行）。`,
+      emptyBfToast: "未在 Brewfile 中解析到 tap / brew / cask 項目。",
       importedToast: (n) => `已匯入 ${n} 個項目至同步清單。`,
       confirmOverwrite: "確定以目前 Mac 的 Homebrew 清單覆蓋同步清單嗎？其他 Mac 獨有的套件將從清單中移除。",
       confirmUninstall: (name) => `確定從目前 Mac 解除安裝「${name}」嗎？`,
@@ -641,6 +667,9 @@
           ? `ローカルで削除された ${r} 件を同期マニフェストから自動削除しました。`
           : `新規導入された ${a} 件を自動で同期マニフェストに追加しました。`,
       copiedToast: "クリップボードにコピーしました。",
+      copyFailedToast: "コピー対象が空か、クリップボードへのアクセスが制限されています。",
+      exportedBfToast: (n) => `Brewfile を生成しました（${n} 行）。`,
+      emptyBfToast: "Brewfile に tap / brew / cask の項目が見つかりませんでした。",
       importedToast: (n) => `${n} 件を同期マニフェストに取り込みました。`,
       confirmOverwrite: "この Mac の Homebrew 一覧で同期マニフェストを上書きしますか？他の Mac にのみあるパッケージはマニフェストから削除されます。",
       confirmUninstall: (name) => `この Mac から「${name}」をアンインストールしますか？`,
@@ -2021,13 +2050,15 @@
     }
   })
 
-  async function generateBrewfile(source) {
+  async function generateBrewfile(source, { manual = false, btn = null } = {}) {
+    showError("")
+    if (btn) btn.disabled = true
     try {
       let manifest = state.options?.manifest
       if (source === "local") {
         const res = await api("./api/manifest/build", {
           method: "POST",
-          body: { options: state.options, mode: "replace" },
+          body: { options: state.options, mode: "replace", refresh: manual },
         })
         manifest = res.manifest
       }
@@ -2035,25 +2066,46 @@
         method: "POST",
         body: { manifest },
       })
-      $("brewfileText").value = brewfile
+      $("brewfileText").value = brewfile || ""
+      if (manual) {
+        const lines = (brewfile || "").trim() ? (brewfile || "").trim().split("\n").length : 0
+        showToast(L().exportedBfToast(lines))
+      }
     } catch (err) {
       showError(String(err?.message || err))
+    } finally {
+      if (btn) btn.disabled = false
     }
   }
 
-  $("btnGenManifestBf").onclick = () => generateBrewfile("manifest")
-  $("btnGenLocalBf").onclick = () => generateBrewfile("local")
+  $("btnGenManifestBf").onclick = () => generateBrewfile("manifest", { manual: true, btn: $("btnGenManifestBf") })
+  $("btnGenLocalBf").onclick = () => generateBrewfile("local", { manual: true, btn: $("btnGenLocalBf") })
   $("btnCopyBf").onclick = async () => {
-    const ok = await copyText($("brewfileText").value)
+    const text = $("brewfileText").value
+    if (!text.trim()) {
+      showError(L().copyFailedToast)
+      return
+    }
+    const ok = await copyText(text)
     if (ok) showToast(L().copiedToast)
+    else showError(L().copyFailedToast)
   }
   $("btnImportBf").onclick = async () => {
+    showError("")
     const text = $("brewfileText").value
-    if (!text.trim()) return
+    if (!text.trim()) {
+      showError(L().emptyBfToast)
+      return
+    }
+    const btn = $("btnImportBf")
+    btn.disabled = true
     try {
       const parsed = await api("./api/brewfile/parse", { method: "POST", body: { text } })
       const count = parsed.taps.length + parsed.formulae.length + parsed.casks.length
-      if (count === 0) return
+      if (count === 0) {
+        showError(L().emptyBfToast)
+        return
+      }
       const next = structuredClone(state.options)
       next.manifest.taps = [...new Set([...next.manifest.taps, ...parsed.taps])].sort()
       next.manifest.formulae = [...new Set([...next.manifest.formulae, ...parsed.formulae])].sort()
@@ -2064,6 +2116,8 @@
       showToast(L().importedToast(count))
     } catch (err) {
       showError(String(err?.message || err))
+    } finally {
+      btn.disabled = false
     }
   }
 
