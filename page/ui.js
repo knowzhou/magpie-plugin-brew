@@ -143,6 +143,7 @@
       upgradeAll: (n) => `Upgrade all (${n})`,
       tabSync: "Sync",
       tabPackages: "Packages",
+      tabServices: "Services",
       tabSearch: "Search & Install",
       tabSchedule: "Schedule",
       tabBrewfile: "Brewfile",
@@ -197,6 +198,18 @@
       every7d: "Weekly",
       runNow: "Run Now",
       schedLine: (last, next, status) => `${last ? `Last: ${last}` : "Never run"}${next ? ` · Next: ${next}` : ""}${status && status !== "idle" ? ` (${status})` : ""}`,
+      servicesTitle: "Homebrew Services",
+      servicesMeta: (running, total) => `${running} running / ${total} managed services`,
+      noServices: "No Homebrew background services found.",
+      svcStart: "Start",
+      svcRun: "Run Once",
+      svcRestart: "Restart",
+      svcStop: "Stop",
+      restartAll: "Restart All",
+      stopAll: "Stop All",
+      svcStarted: "Running",
+      svcStopped: "Stopped",
+      svcError: (code) => code !== null ? `Error (${code})` : "Error",
       missingTitle: (n) => `Missing on This Mac (${n})`,
       extraTitle: (n) => `Only on This Mac (${n})`,
       syncedTitle: (n) => `Synced (${n})`,
@@ -234,6 +247,7 @@
       upgradeAll: (n) => `全部更新 (${n})`,
       tabSync: "同步",
       tabPackages: "包管理",
+      tabServices: "服务",
       tabSearch: "搜索安装",
       tabSchedule: "定时任务",
       tabBrewfile: "Brewfile",
@@ -288,6 +302,18 @@
       every7d: "每周",
       runNow: "立即执行",
       schedLine: (last, next, status) => `${last ? `上次: ${last}` : "尚未运行"}${next ? ` · 下次: ${next}` : ""}${status && status !== "idle" ? ` (${status})` : ""}`,
+      servicesTitle: "Homebrew 后台服务",
+      servicesMeta: (running, total) => `运行中 ${running} / 共 ${total} 个服务`,
+      noServices: "未检测到 Homebrew 后台服务。",
+      svcStart: "启动 (自启)",
+      svcRun: "单次运行",
+      svcRestart: "重启",
+      svcStop: "停止",
+      restartAll: "全部重启",
+      stopAll: "全部停止",
+      svcStarted: "运行中",
+      svcStopped: "已停止",
+      svcError: (code) => code !== null ? `异常 (${code})` : "异常",
       missingTitle: (n) => `本机缺失，待安装 (${n})`,
       extraTitle: (n) => `仅本机存在，未入清单 (${n})`,
       syncedTitle: (n) => `已同步 (${n})`,
@@ -325,6 +351,7 @@
       upgradeAll: (n) => `全部更新 (${n})`,
       tabSync: "同步",
       tabPackages: "套件管理",
+      tabServices: "服務",
       tabSearch: "搜尋安裝",
       tabSchedule: "排程任務",
       tabBrewfile: "Brewfile",
@@ -379,6 +406,18 @@
       every7d: "每週",
       runNow: "立即執行",
       schedLine: (last, next, status) => `${last ? `上次: ${last}` : "尚未執行"}${next ? ` · 下次: ${next}` : ""}${status && status !== "idle" ? ` (${status})` : ""}`,
+      servicesTitle: "Homebrew 背景服務",
+      servicesMeta: (running, total) => `執行中 ${running} / 共 ${total} 個服務`,
+      noServices: "未偵測到 Homebrew 背景服務。",
+      svcStart: "啟動 (開機自啟)",
+      svcRun: "單次執行",
+      svcRestart: "重啟",
+      svcStop: "停止",
+      restartAll: "全部重啟",
+      stopAll: "全部停止",
+      svcStarted: "執行中",
+      svcStopped: "已停止",
+      svcError: (code) => code !== null ? `錯誤 (${code})` : "錯誤",
       missingTitle: (n) => `本機缺少，待安裝 (${n})`,
       extraTitle: (n) => `僅本機存在，未入清單 (${n})`,
       syncedTitle: (n) => `已同步 (${n})`,
@@ -416,6 +455,7 @@
       upgradeAll: (n) => `すべて更新 (${n})`,
       tabSync: "同期",
       tabPackages: "パッケージ管理",
+      tabServices: "サービス",
       tabSearch: "検索して導入",
       tabSchedule: "スケジュール",
       tabBrewfile: "Brewfile",
@@ -470,6 +510,18 @@
       every7d: "毎週",
       runNow: "今すぐ実行",
       schedLine: (last, next, status) => `${last ? `前回: ${last}` : "未実行"}${next ? ` · 次回: ${next}` : ""}${status && status !== "idle" ? ` (${status})` : ""}`,
+      servicesTitle: "Homebrew バックグラウンドサービス",
+      servicesMeta: (running, total) => `実行中 ${running} / 全 ${total} サービス`,
+      noServices: "Homebrew のバックグラウンドサービスは見つかりませんでした。",
+      svcStart: "開始 (自動起動)",
+      svcRun: "1回実行",
+      svcRestart: "再起動",
+      svcStop: "停止",
+      restartAll: "すべて再起動",
+      stopAll: "すべて停止",
+      svcStarted: "実行中",
+      svcStopped: "停止",
+      svcError: (code) => code !== null ? `エラー (${code})` : "エラー",
       missingTitle: (n) => `この Mac に未インストール (${n})`,
       extraTitle: (n) => `この Mac のみに存在 (${n})`,
       syncedTitle: (n) => `同期済み (${n})`,
@@ -522,6 +574,7 @@
     options: null,
     inventory: null,
     diff: null,
+    services: null,
     scheduleStatus: null,
     selectedMissing: new Set(), // "tap:name" | "formula:name" | "cask:name"
     activeJobId: null,
@@ -1002,11 +1055,121 @@
     }
   }
 
+  function renderServicesTab() {
+    const t = L()
+    const svcState = state.services
+    const listEl = $("servicesList")
+    const emptyEl = $("servicesEmpty")
+    if (!svcState) return
+
+    const list = svcState.services || []
+    const running = list.filter((s) => s.status === "started").length
+    $("servicesMeta").textContent = svcState.error
+      ? svcState.error
+      : t.servicesMeta(running, list.length)
+    $("btnRestartAllServices").disabled = list.length === 0
+    $("btnStopAllServices").disabled = running === 0
+
+    emptyEl.hidden = list.length > 0
+    emptyEl.textContent = svcState.error || t.noServices
+
+    listEl.replaceChildren(...list.map((s) => {
+      const li = document.createElement("li")
+      li.className = "pkg-row"
+
+      const info = document.createElement("div")
+      info.className = "pkg-info"
+
+      const top = document.createElement("div")
+      top.className = "pkg-top"
+      const nameEl = document.createElement("span")
+      nameEl.className = "pkg-name"
+      nameEl.textContent = s.name
+
+      const badge = document.createElement("span")
+      if (s.status === "started") {
+        badge.className = "pill ok"
+        badge.textContent = t.svcStarted
+      } else if (s.status === "error") {
+        badge.className = "pill err"
+        badge.textContent = t.svcError(s.exitCode)
+      } else if (s.status === "scheduled") {
+        badge.className = "pill accent"
+        badge.textContent = s.status
+      } else {
+        badge.className = "pill"
+        badge.textContent = t.svcStopped
+      }
+      top.append(nameEl, badge)
+      if (s.user) {
+        const u = document.createElement("span")
+        u.className = "pkg-ver"
+        u.textContent = s.user
+        top.append(u)
+      }
+      info.append(top)
+
+      if (s.file) {
+        const desc = document.createElement("div")
+        desc.className = "pkg-desc"
+        desc.textContent = s.file
+        desc.title = s.file
+        info.append(desc)
+      }
+
+      const acts = document.createElement("div")
+      acts.className = "btn-row"
+      const runSvc = (action) => runJob("./api/services/action", { name: s.name, action }, () => loadServices())
+
+      if (s.status === "started") {
+        const bRestart = document.createElement("button")
+        bRestart.type = "button"
+        bRestart.className = "btn small"
+        bRestart.textContent = t.svcRestart
+        bRestart.onclick = () => runSvc("restart")
+
+        const bStop = document.createElement("button")
+        bStop.type = "button"
+        bStop.className = "btn small danger"
+        bStop.textContent = t.svcStop
+        bStop.onclick = () => runSvc("stop")
+        acts.append(bRestart, bStop)
+      } else {
+        const bStart = document.createElement("button")
+        bStart.type = "button"
+        bStart.className = "btn small primary"
+        bStart.textContent = t.svcStart
+        bStart.onclick = () => runSvc("start")
+
+        const bRun = document.createElement("button")
+        bRun.type = "button"
+        bRun.className = "btn small"
+        bRun.textContent = t.svcRun
+        bRun.onclick = () => runSvc("run")
+        acts.append(bStart, bRun)
+      }
+
+      li.append(info, acts)
+      return li
+    }))
+  }
+
+  async function loadServices() {
+    try {
+      state.services = await api("./api/services")
+      renderServicesTab()
+    } catch (err) {
+      state.services = { supported: false, services: [], error: String(err?.message || err) }
+      renderServicesTab()
+    }
+  }
+
   function renderAll() {
     applyStaticWords()
     renderHeaderAndTiles()
     renderSyncTab()
     renderInstalledTab()
+    renderServicesTab()
     renderScheduleTab()
   }
 
@@ -1301,8 +1464,11 @@
     if (!tab || tab === state.tab) return
     state.tab = tab
     $("mainTabs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)))
-    for (const id of ["sync", "installed", "search", "schedule", "brewfile"]) {
+    for (const id of ["sync", "installed", "services", "search", "schedule", "brewfile"]) {
       $(`panel-${id}`).hidden = id !== tab
+    }
+    if (tab === "services") {
+      loadServices()
     }
     if (tab === "schedule") {
       api("./api/schedule").then((s) => { state.scheduleStatus = s; renderScheduleTab() }).catch(() => {})
@@ -1312,7 +1478,10 @@
     }
   })
 
-  $("btnRefresh").onclick = () => loadAll({ refresh: true })
+  $("btnRefresh").onclick = () => { loadAll({ refresh: true }); if (state.tab === "services") loadServices() }
+  $("btnRefreshServices").onclick = () => loadServices()
+  $("btnRestartAllServices").onclick = () => runJob("./api/services/action", { all: true, action: "restart" }, () => loadServices())
+  $("btnStopAllServices").onclick = () => runJob("./api/services/action", { all: true, action: "stop" }, () => loadServices())
   $("btnUpdate").onclick = () => runJob("./api/update", {})
   $("btnUpgradeAll").onclick = () => runJob("./api/upgrade", { all: true })
 

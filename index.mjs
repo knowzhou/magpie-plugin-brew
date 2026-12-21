@@ -6,10 +6,12 @@
 
 import {
   assertValidNames,
+  getBrewServices,
   getLocalInventory,
   inventoryToSyncLists,
   runBrew,
   searchPackages,
+  SERVICE_ACTIONS,
 } from "./lib/brew.mjs"
 import { assertValidNpmNames, runNpm, searchNpmPackages } from "./lib/npm.mjs"
 import { createBrewServer, startListeningInBackground } from "./lib/server.mjs"
@@ -430,6 +432,45 @@ export const BrewSync = async (_input, rawOptions) => {
             return { result, schedule: scheduler.status() }
           }
           return scheduler.status()
+        },
+      },
+
+      services: {
+        description: "List or control Homebrew managed background services (brew services list/start/stop/restart/run).",
+        args: {
+          type: "object",
+          properties: {
+            action: {
+              type: "string",
+              enum: ["list", "start", "stop", "restart", "run"],
+              description: "Action to perform (default: list)",
+            },
+            name: {
+              type: "string",
+              description: "Service name (required for start/stop/restart/run unless all is true)",
+            },
+            all: {
+              type: "boolean",
+              description: "Apply start/stop/restart to all services",
+            },
+          },
+        },
+        async execute(args = {}) {
+          const action = args.action || "list"
+          if (action === "list") {
+            return getBrewServices()
+          }
+          if (!SERVICE_ACTIONS.has(action)) {
+            throw new Error(`Invalid service action: ${action}`)
+          }
+          if (args.all) {
+            if (action === "run") throw new Error("Action 'run' does not support all")
+            const r = await runBrew(["services", action, "--all"], { timeout: 60_000 })
+            return { ok: true, action, all: true, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
+          }
+          const [name] = assertValidNames([args.name], "package")
+          const r = await runBrew(["services", action, name], { timeout: 60_000 })
+          return { ok: true, action, name, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
         },
       },
     },

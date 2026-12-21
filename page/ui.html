@@ -33,6 +33,7 @@
   <nav class="tabs" role="tablist" id="mainTabs">
     <button type="button" role="tab" data-tab="sync" aria-selected="true" data-t="tabSync">Sync</button>
     <button type="button" role="tab" data-tab="installed" aria-selected="false" data-t="tabPackages">Packages</button>
+    <button type="button" role="tab" data-tab="services" aria-selected="false" data-t="tabServices">Services</button>
     <button type="button" role="tab" data-tab="search" aria-selected="false" data-t="tabSearch">Search &amp; Install</button>
     <button type="button" role="tab" data-tab="schedule" aria-selected="false" data-t="tabSchedule">Schedule</button>
     <button type="button" role="tab" data-tab="brewfile" aria-selected="false" data-t="tabBrewfile">Brewfile</button>
@@ -85,6 +86,27 @@
     <div class="card list-card">
       <ul class="pkg-list" id="installedList"></ul>
       <p class="empty" id="installedEmpty" hidden></p>
+    </div>
+  </section>
+
+  <!-- TAB: SERVICES -->
+  <section class="panel" id="panel-services" hidden>
+    <div class="card">
+      <div class="sync-head">
+        <div>
+          <h2 data-t="servicesTitle">Homebrew Services</h2>
+          <p class="muted" id="servicesMeta"></p>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn" id="btnRefreshServices" data-t="refresh">Refresh</button>
+          <button type="button" class="btn" id="btnRestartAllServices" data-t="restartAll">Restart All</button>
+          <button type="button" class="btn danger" id="btnStopAllServices" data-t="stopAll">Stop All</button>
+        </div>
+      </div>
+    </div>
+    <div class="card list-card">
+      <ul class="pkg-list" id="servicesList"></ul>
+      <p class="empty" id="servicesEmpty" hidden></p>
     </div>
   </section>
 

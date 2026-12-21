@@ -55,7 +55,7 @@ test("index.mjs exports exactly one plugin factory and registers valid MCP tools
   t.after(() => process.emit("SIGTERM"))
   assert.ok(hooks && typeof hooks.tool === "object")
 
-  const expectedTools = ["status", "list", "search", "diff", "install", "uninstall", "upgrade", "sync", "schedule"]
+  const expectedTools = ["status", "list", "search", "diff", "install", "uninstall", "upgrade", "sync", "schedule", "services"]
   for (const name of expectedTools) {
     const tool = hooks.tool[name]
     assert.ok(tool, `missing tool: ${name}`)

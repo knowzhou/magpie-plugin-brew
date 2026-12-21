@@ -58,6 +58,7 @@ h3 { font-size: 13px; font-weight: 600; margin: 0; }
 }
 .pill.ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 35%, var(--line)); }
 .pill.warn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 35%, var(--line)); }
+.pill.err { color: var(--red); border-color: color-mix(in srgb, var(--red) 40%, var(--line)); }
 .pill.accent { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
 
 .actions, .btn-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

@@ -92,6 +92,10 @@ test("HTTP service serves UI with macOS Wails frame-ancestors CSP and JSON/SSE e
 
   const { handler } = createBrewServer({
     getInventoryFn: async () => fakeInventory,
+    getServicesFn: async () => ({
+      supported: true,
+      services: [{ name: "redis", status: "started", user: "alice", file: "/opt/homebrew/opt/redis/sh.brew.redis.plist", exitCode: 0 }],
+    }),
     searchFn: async (q) => ({ formulae: [`${q}-cli`], casks: [`${q}-app`] }),
     searchNpmFn: async (q) => [{ name: `${q}-pkg`, version: "1.0.0", desc: "npm pkg" }],
     jobs,
@@ -202,4 +206,15 @@ test("HTTP service serves UI with macOS Wails frame-ancestors CSP and JSON/SSE e
   const npmStream = await invoke(handler, { method: "GET", url: `/api/jobs/${runSched.json().job.id}/stream` })
   assert.match(npmStream.text, /event: done/)
   assert.ok(npmCalls.some((a) => a.join(" ") === "update -g"))
+
+  // 7. Services API lists brew services and runs start/stop/restart
+  const svcList = await invoke(handler, { method: "GET", url: "/api/services" })
+  assert.equal(svcList.status, 200)
+  assert.equal(svcList.json().services[0].name, "redis")
+
+  const svcRestart = await invoke(handler, { method: "POST", url: "/api/services/action", body: { name: "redis", action: "restart" } })
+  assert.equal(svcRestart.status, 202)
+  const svcStream = await invoke(handler, { method: "GET", url: `/api/jobs/${svcRestart.json().job.id}/stream` })
+  assert.match(svcStream.text, /event: done/)
+  assert.ok(calls.some((a) => a.join(" ") === "services restart redis"))
 })

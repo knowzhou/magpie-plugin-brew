@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { assertValidNames, inventoryToSyncLists, parseInstalledInfo } from "../lib/brew.mjs"
+import { assertValidNames, inventoryToSyncLists, parseInstalledInfo, parseServicesList } from "../lib/brew.mjs"
 
 test("parseInstalledInfo parses Homebrew JSON v2 formulae and casks", () => {
   const sample = {
@@ -71,4 +71,17 @@ test("assertValidNames rejects shell metacharacters and flags", () => {
   assert.throws(() => assertValidNames(["--HEAD"]), /Invalid package name/)
   assert.throws(() => assertValidNames(["git;ls"]), /Invalid package name/)
   assert.throws(() => assertValidNames(["not-a-tap"], "tap"), /Invalid tap name/)
+})
+
+test("parseServicesList parses brew services JSON and sorts running services first", () => {
+  const sample = [
+    { name: "xray", status: "none", user: null, file: "/opt/homebrew/opt/xray/sh.brew.xray.plist", exit_code: null },
+    { name: "redis", status: "started", user: "alice", file: "/opt/homebrew/opt/redis/sh.brew.redis.plist", exit_code: 0 },
+    { name: "colima", status: "error", user: "alice", file: "/opt/homebrew/opt/colima/sh.brew.colima.plist", exit_code: 1 },
+  ]
+  const list = parseServicesList(sample)
+  assert.deepEqual(list.map((s) => s.name), ["redis", "colima", "xray"])
+  assert.equal(list[0].status, "started")
+  assert.equal(list[1].exitCode, 1)
+  assert.equal(list[2].user, "")
 })
