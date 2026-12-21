@@ -139,6 +139,8 @@
     en: {
       title: "Brew Sync",
       refresh: "Refresh",
+      refreshing: "Refreshing…",
+      refreshedServices: "Services list refreshed.",
       brewUpdate: "brew update",
       upgradeAll: (n) => `Upgrade all (${n})`,
       tabSync: "Sync",
@@ -243,6 +245,8 @@
     zh: {
       title: "Brew 同步",
       refresh: "刷新",
+      refreshing: "刷新中…",
+      refreshedServices: "服务列表已刷新。",
       brewUpdate: "brew update",
       upgradeAll: (n) => `全部更新 (${n})`,
       tabSync: "同步",
@@ -347,6 +351,8 @@
     "zh-TW": {
       title: "Brew 同步",
       refresh: "重新整理",
+      refreshing: "重新整理中…",
+      refreshedServices: "服務清單已重新整理。",
       brewUpdate: "brew update",
       upgradeAll: (n) => `全部更新 (${n})`,
       tabSync: "同步",
@@ -451,6 +457,8 @@
     ja: {
       title: "Brew 同期",
       refresh: "更新",
+      refreshing: "更新中…",
+      refreshedServices: "サービス一覧を更新しました。",
       brewUpdate: "brew update",
       upgradeAll: (n) => `すべて更新 (${n})`,
       tabSync: "同期",
@@ -575,6 +583,7 @@
     inventory: null,
     diff: null,
     services: null,
+    servicesUpdatedAt: "",
     scheduleStatus: null,
     selectedMissing: new Set(), // "tap:name" | "formula:name" | "cask:name"
     activeJobId: null,
@@ -1064,9 +1073,10 @@
 
     const list = svcState.services || []
     const running = list.filter((s) => s.status === "started").length
+    const stamp = state.servicesUpdatedAt ? ` · ${state.servicesUpdatedAt}` : ""
     $("servicesMeta").textContent = svcState.error
       ? svcState.error
-      : t.servicesMeta(running, list.length)
+      : `${t.servicesMeta(running, list.length)}${stamp}`
     $("btnRestartAllServices").disabled = list.length === 0
     $("btnStopAllServices").disabled = running === 0
 
@@ -1154,13 +1164,29 @@
     }))
   }
 
-  async function loadServices() {
+  async function loadServices({ manual = false } = {}) {
+    const btn = $("btnRefreshServices")
+    const t = L()
+    if (btn) {
+      btn.disabled = true
+      btn.textContent = t.refreshing
+    }
     try {
-      state.services = await api("./api/services")
+      state.services = await api(`./api/services?t=${Date.now()}`)
+      state.servicesUpdatedAt = new Date().toLocaleTimeString(state.lang || undefined, {
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+      })
       renderServicesTab()
+      if (manual) showToast(t.refreshedServices)
     } catch (err) {
       state.services = { supported: false, services: [], error: String(err?.message || err) }
       renderServicesTab()
+      if (manual) showError(String(err?.message || err))
+    } finally {
+      if (btn) {
+        btn.disabled = false
+        btn.textContent = L().refresh
+      }
     }
   }
 
@@ -1478,8 +1504,19 @@
     }
   })
 
-  $("btnRefresh").onclick = () => { loadAll({ refresh: true }); if (state.tab === "services") loadServices() }
-  $("btnRefreshServices").onclick = () => loadServices()
+  $("btnRefresh").onclick = async () => {
+    const btn = $("btnRefresh")
+    btn.disabled = true
+    btn.textContent = L().refreshing
+    try {
+      await loadAll({ refresh: true })
+      if (state.tab === "services") await loadServices({ manual: true })
+    } finally {
+      btn.disabled = false
+      btn.textContent = L().refresh
+    }
+  }
+  $("btnRefreshServices").onclick = () => loadServices({ manual: true })
   $("btnRestartAllServices").onclick = () => runJob("./api/services/action", { all: true, action: "restart" }, () => loadServices())
   $("btnStopAllServices").onclick = () => runJob("./api/services/action", { all: true, action: "stop" }, () => loadServices())
   $("btnUpdate").onclick = () => runJob("./api/update", {})
