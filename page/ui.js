@@ -174,6 +174,7 @@
       pushMerge: "Merge Local → Manifest",
       pushReplace: "Overwrite Manifest",
       prefAutoInstall: "Auto-install missing packages",
+      prefAutoUninstall: "Auto-uninstall packages removed on other Macs",
       prefAutoPush: "Auto-add newly installed packages",
       prefLeavesOnly: "Leaves only (top-level formulae)",
       taps: "Taps",
@@ -248,6 +249,7 @@
       refreshedConfig: "Configuration refreshed.",
       missingTitle: (n) => `Missing on This Mac (${n})`,
       removedTitle: (n) => `Uninstalled Locally (${n})`,
+      removedRemotelyTitle: (n) => `Removed on Another Mac (${n})`,
       extraTitle: (n) => `Only on This Mac (${n})`,
       syncedTitle: (n) => `Synced (${n})`,
       ignoredTitle: (n) => `Ignored (${n})`,
@@ -306,6 +308,7 @@
       pushMerge: "合并本机 → 清单",
       pushReplace: "用本机覆盖清单",
       prefAutoInstall: "自动安装缺失包",
+      prefAutoUninstall: "自动卸载其他 Mac 已删除的包",
       prefAutoPush: "新安装自动加入清单",
       prefLeavesOnly: "仅同步顶层显式安装的 Formula（Leaves）",
       taps: "Taps",
@@ -380,6 +383,7 @@
       refreshedConfig: "配置信息已刷新。",
       missingTitle: (n) => `本机缺失，待安装 (${n})`,
       removedTitle: (n) => `本机已卸载，待从清单移除 (${n})`,
+      removedRemotelyTitle: (n) => `其他 Mac 已卸载，待清理 (${n})`,
       extraTitle: (n) => `仅本机存在，未入清单 (${n})`,
       syncedTitle: (n) => `已同步 (${n})`,
       ignoredTitle: (n) => `已忽略 (${n})`,
@@ -438,6 +442,7 @@
       pushMerge: "合併本機 → 清單",
       pushReplace: "以本機覆蓋清單",
       prefAutoInstall: "自動安裝缺少套件",
+      prefAutoUninstall: "自動解除安裝其他 Mac 已刪除的套件",
       prefAutoPush: "新安裝自動加入清單",
       prefLeavesOnly: "僅同步頂層明確安裝的 Formula（Leaves）",
       taps: "Taps",
@@ -512,6 +517,7 @@
       refreshedConfig: "設定資訊已重新整理。",
       missingTitle: (n) => `本機缺少，待安裝 (${n})`,
       removedTitle: (n) => `本機已解除安裝，待從清單移除 (${n})`,
+      removedRemotelyTitle: (n) => `其他 Mac 已解除安裝，待清理 (${n})`,
       extraTitle: (n) => `僅本機存在，未入清單 (${n})`,
       syncedTitle: (n) => `已同步 (${n})`,
       ignoredTitle: (n) => `已忽略 (${n})`,
@@ -570,6 +576,7 @@
       pushMerge: "ローカル → マニフェストへマージ",
       pushReplace: "ローカルで上書き",
       prefAutoInstall: "未インストールを自動導入",
+      prefAutoUninstall: "他の Mac で削除されたパッケージを自動削除",
       prefAutoPush: "新規導入を自動でマニフェストへ追加",
       prefLeavesOnly: "トップレベルの Formula のみ同期（Leaves）",
       taps: "Taps",
@@ -644,6 +651,7 @@
       refreshedConfig: "設定情報を更新しました。",
       missingTitle: (n) => `この Mac に未インストール (${n})`,
       removedTitle: (n) => `ローカルで削除済み (${n})`,
+      removedRemotelyTitle: (n) => `他の Mac で削除済み (${n})`,
       extraTitle: (n) => `この Mac のみに存在 (${n})`,
       syncedTitle: (n) => `同期済み (${n})`,
       ignoredTitle: (n) => `無視リスト (${n})`,
@@ -818,6 +826,7 @@
       : t.manifestEmpty
 
     $("prefAutoInstall").checked = opts.settings.autoInstallMissing
+    $("prefAutoUninstall").checked = opts.settings.autoUninstallRemoved !== false
     $("prefAutoPush").checked = opts.settings.autoPushNew
     $("prefLeavesOnly").checked = opts.settings.leavesOnly
     $("prefTaps").checked = opts.settings.includeTaps
@@ -836,6 +845,12 @@
       ...(diff.formulae.removedLocally || []).map((name) => ({ kind: "formula", name })),
       ...(diff.casks.removedLocally || []).map((name) => ({ kind: "cask", name })),
       ...(diff.npm?.removedLocally || []).map((name) => ({ kind: "npm", name })),
+    ]
+    const removedRemotelyItems = [
+      ...(diff.taps.removedRemotely || []).map((name) => ({ kind: "tap", name })),
+      ...(diff.formulae.removedRemotely || []).map((name) => ({ kind: "formula", name })),
+      ...(diff.casks.removedRemotely || []).map((name) => ({ kind: "cask", name })),
+      ...(diff.npm?.removedRemotely || []).map((name) => ({ kind: "npm", name })),
     ]
     const extraItems = [
       ...diff.taps.extra.map((name) => ({ kind: "tap", name })),
@@ -863,7 +878,7 @@
     }
 
     const pullBtn = $("btnPullMissing")
-    pullBtn.disabled = missingItems.length === 0 || !state.inventory?.env?.installed
+    pullBtn.disabled = missingItems.length === 0 || (!state.inventory?.env?.installed && !state.inventory?.npm?.installed)
     pullBtn.textContent = state.selectedMissing.size > 0
       ? t.pullSelected(state.selectedMissing.size)
       : t.pullMissing
@@ -979,7 +994,29 @@
       right.append(b1, b2)
     })
 
-    if (missingItems.length === 0 && extraItems.length === 0 && removedItems.length === 0) {
+    makeSection(t.removedRemotelyTitle(removedRemotelyItems.length), removedRemotelyItems, (right, item) => {
+      const b1 = document.createElement("button")
+      b1.type = "button"
+      b1.className = "btn small danger"
+      b1.textContent = t.uninstall
+      b1.onclick = () => confirmAndUninstall(item.kind, item.name)
+
+      const b2 = document.createElement("button")
+      b2.type = "button"
+      b2.className = "btn small"
+      b2.textContent = t.addToManifest
+      b2.onclick = () => mutateManifest(item.kind, item.name, true)
+
+      const b3 = document.createElement("button")
+      b3.type = "button"
+      b3.className = "btn small"
+      b3.textContent = t.ignore
+      b3.onclick = () => toggleIgnore(item.kind, item.name, true)
+
+      right.append(b1, b2, b3)
+    })
+
+    if (missingItems.length === 0 && extraItems.length === 0 && removedItems.length === 0 && removedRemotelyItems.length === 0) {
       const card = document.createElement("div")
       card.className = "card"
       const p = document.createElement("p")
@@ -1536,7 +1573,7 @@
   async function maybeAutoPushNew() {
     const opts = state.options
     const diff = state.diff
-    if (!opts?.settings?.autoPushNew || !diff || !state.inventory?.env?.installed) return
+    if (!opts?.settings?.autoPushNew || !diff || (!state.inventory?.env?.installed && !state.inventory?.npm?.installed)) return
     if (state.autoPushing || state.eventSource) return
     const extraCount = diff.summary?.extraCount || 0
     const removedCount = diff.summary?.removedCount || 0
@@ -1616,29 +1653,37 @@
     const key = keyForKind(kind)
     const next = structuredClone(state.options)
     const set = new Set(next.manifest[key])
+    const now = new Date().toISOString()
+    if (!next.manifest.deleted || typeof next.manifest.deleted !== "object") {
+      next.manifest.deleted = { taps: {}, formulae: {}, casks: {}, npm: {} }
+    }
+    if (!next.manifest.deleted[key] || typeof next.manifest.deleted[key] !== "object") {
+      next.manifest.deleted[key] = {}
+    }
     if (add) {
       set.add(name)
+      delete next.manifest.deleted[key][name]
     } else {
       set.delete(name)
-      // When autoPushNew is enabled and the package is installed locally, also ignore it
+      const localInstalled = kind === "tap"
+        ? (state.inventory?.taps || []).includes(name)
+        : kind === "cask"
+          ? (state.inventory?.casks || []).some((c) => c.name === name)
+          : kind === "npm"
+            ? (state.inventory?.npm?.packages || []).some((p) => p.name === name)
+            : (state.inventory?.formulae || []).some((f) => f.name === name)
+      // When autoPushNew is enabled and the package is installed locally, ignore it (keep local-only)
       // so auto-add does not immediately re-add it on the next refresh.
-      if (next.settings?.autoPushNew) {
-        const localInstalled = kind === "tap"
-          ? (state.inventory?.taps || []).includes(name)
-          : kind === "cask"
-            ? (state.inventory?.casks || []).some((c) => c.name === name)
-            : kind === "npm"
-              ? (state.inventory?.npm?.packages || []).some((p) => p.name === name)
-              : (state.inventory?.formulae || []).some((f) => f.name === name)
-        if (localInstalled) {
-          const ig = new Set(next.ignore[key])
-          ig.add(name)
-          next.ignore[key] = [...ig].sort((a, b) => a.localeCompare(b))
-        }
+      if (next.settings?.autoPushNew && localInstalled) {
+        const ig = new Set(next.ignore[key])
+        ig.add(name)
+        next.ignore[key] = [...ig].sort((a, b) => a.localeCompare(b))
+      } else {
+        next.manifest.deleted[key][name] = now
       }
     }
     next.manifest[key] = [...set].sort((a, b) => a.localeCompare(b))
-    next.manifest.updatedAt = new Date().toISOString()
+    next.manifest.updatedAt = now
     next.manifest.updatedBy = state.inventory?.env?.hostname || next.manifest.updatedBy
     await saveOptions(next)
   }
@@ -1711,8 +1756,16 @@
       ? async (job) => {
         if (job?.status !== "succeeded") return
         const next = structuredClone(state.options)
+        const now = new Date().toISOString()
         next.manifest[key] = (next.manifest[key] || []).filter((x) => x !== name)
-        next.manifest.updatedAt = new Date().toISOString()
+        if (!next.manifest.deleted || typeof next.manifest.deleted !== "object") {
+          next.manifest.deleted = { taps: {}, formulae: {}, casks: {}, npm: {} }
+        }
+        if (!next.manifest.deleted[key] || typeof next.manifest.deleted[key] !== "object") {
+          next.manifest.deleted[key] = {}
+        }
+        next.manifest.deleted[key][name] = now
+        next.manifest.updatedAt = now
         next.manifest.updatedBy = state.inventory?.env?.hostname || next.manifest.updatedBy
         await writeOptions(next)
       }
@@ -1926,10 +1979,12 @@
   }
 
   $("syncPrefs").addEventListener("change", async () => {
-    const wasAuto = Boolean(state.options?.settings?.autoInstallMissing)
+    const wasAutoInstall = Boolean(state.options?.settings?.autoInstallMissing)
+    const wasAutoUninstall = state.options?.settings?.autoUninstallRemoved !== false
     const next = structuredClone(state.options)
     next.settings = {
       autoInstallMissing: $("prefAutoInstall").checked,
+      autoUninstallRemoved: $("prefAutoUninstall").checked,
       autoPushNew: $("prefAutoPush").checked,
       leavesOnly: $("prefLeavesOnly").checked,
       includeTaps: $("prefTaps").checked,
@@ -1939,7 +1994,7 @@
     }
     state.lastAutoPushKey = ""
     await saveOptions(next)
-    if (!wasAuto && next.settings.autoInstallMissing) {
+    if ((!wasAutoInstall && next.settings.autoInstallMissing) || (!wasAutoUninstall && next.settings.autoUninstallRemoved)) {
       const res = await api("./api/autosync/check", { method: "POST", body: { options: next } }).catch(() => null)
       if (res?.triggered && res.job) watchJob(res.job)
     }

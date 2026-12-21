@@ -237,8 +237,9 @@
     const pushBtn = $("pPush")
     const manifestEmpty = (state.options?.manifest?.taps?.length || 0)
       + (state.options?.manifest?.formulae?.length || 0)
-      + (state.options?.manifest?.casks?.length || 0) === 0
-    pushBtn.hidden = !env.installed || (!manifestEmpty && s.extraCount === 0)
+      + (state.options?.manifest?.casks?.length || 0)
+      + (state.options?.manifest?.npm?.length || 0) === 0
+    pushBtn.hidden = (!env.installed && !inv.npm?.installed) || (!manifestEmpty && s.extraCount === 0)
     if (!pushBtn.hidden) pushBtn.textContent = t.push
 
     const upBtn = $("pUpgrade")
@@ -266,7 +267,7 @@
   async function maybeAutoPushNew() {
     const opts = state.options
     const diff = state.diff
-    if (!opts?.settings?.autoPushNew || !diff || !state.inventory?.env?.installed) return
+    if (!opts?.settings?.autoPushNew || !diff || (!state.inventory?.env?.installed && !state.inventory?.npm?.installed)) return
     if (state.autoPushing || state.es) return
     const extraCount = diff.summary?.extraCount || 0
     const removedCount = diff.summary?.removedCount || 0

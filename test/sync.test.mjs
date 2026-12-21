@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { nextLastSeen } from "../lib/state.mjs"
 import {
   buildManifest,
   computeDiff,
@@ -161,4 +162,133 @@ test("3-way diff classifies locally uninstalled packages as removedLocally, not 
     },
   })
   assert.deepEqual(syncedManifest.casks, ["raycast", "wezterm"])
+  assert.ok(syncedManifest.deleted.casks["adobe-acrobat-pro"])
+})
+
+test("two-Mac add/delete sync converges without zombie resurrection", () => {
+  // Initial synced state on both Mac A and Mac B
+  let opts = normalizeOptions({
+    manifest: {
+      formulae: ["git", "ripgrep"],
+      casks: ["raycast"],
+      npm: ["@opencode/browse", "agy-byom"],
+    },
+  })
+  const initialLocal = {
+    taps: [],
+    formulae: ["git", "ripgrep"],
+    allFormulae: ["git", "ripgrep"],
+    casks: ["raycast"],
+    npm: ["@opencode/browse", "agy-byom"],
+  }
+  let lastSeenA = nextLastSeen(null, initialLocal, opts.manifest)
+  let lastSeenB = nextLastSeen(null, initialLocal, opts.manifest)
+
+  // Step 1: Mac A uninstalls ripgrep and @opencode/browse
+  const localA = {
+    taps: [],
+    formulae: ["git"],
+    allFormulae: ["git"],
+    casks: ["raycast"],
+    npm: ["agy-byom"],
+  }
+  const diffA = computeDiff(localA, opts, lastSeenA)
+  assert.deepEqual(diffA.formulae.removedLocally, ["ripgrep"])
+  assert.deepEqual(diffA.npm.removedLocally, ["@opencode/browse"])
+
+  const manifestAfterA = buildManifest(localA, opts, {
+    mode: "sync",
+    host: "Mac-A",
+    removedLocally: {
+      taps: diffA.taps.removedLocally,
+      formulae: diffA.formulae.removedLocally,
+      casks: diffA.casks.removedLocally,
+      npm: diffA.npm.removedLocally,
+    },
+  })
+  assert.deepEqual(manifestAfterA.formulae, ["git"])
+  assert.deepEqual(manifestAfterA.npm, ["agy-byom"])
+  assert.ok(manifestAfterA.deleted.formulae.ripgrep)
+  assert.ok(manifestAfterA.deleted.npm["@opencode/browse"])
+  opts = normalizeOptions({ ...opts, manifest: manifestAfterA })
+  lastSeenA = nextLastSeen(lastSeenA, localA, opts.manifest)
+
+  // Step 2: Mac B still has ripgrep & @opencode/browse, AND installs a new package `fd`
+  const localB = {
+    taps: [],
+    formulae: ["fd", "git", "ripgrep"],
+    allFormulae: ["fd", "git", "ripgrep"],
+    casks: ["raycast"],
+    npm: ["@opencode/browse", "agy-byom"],
+  }
+  const diffB = computeDiff(localB, opts, lastSeenB)
+  // Must classify deleted items as removedRemotely, NEVER as extra!
+  assert.deepEqual(diffB.formulae.removedRemotely, ["ripgrep"])
+  assert.deepEqual(diffB.npm.removedRemotely, ["@opencode/browse"])
+  assert.deepEqual(diffB.formulae.extra, ["fd"])
+  assert.deepEqual(diffB.npm.extra, [])
+
+  // Step 3: Mac B auto-pushes its new package `fd` while NOT resurrecting ripgrep/@opencode/browse
+  const manifestAfterB = buildManifest(localB, opts, {
+    mode: "sync",
+    host: "Mac-B",
+    removedLocally: {
+      taps: diffB.taps.removedLocally,
+      formulae: diffB.formulae.removedLocally,
+      casks: diffB.casks.removedLocally,
+      npm: diffB.npm.removedLocally,
+    },
+    removedRemotely: {
+      taps: diffB.taps.removedRemotely,
+      formulae: diffB.formulae.removedRemotely,
+      casks: diffB.casks.removedRemotely,
+      npm: diffB.npm.removedRemotely,
+    },
+  })
+  assert.deepEqual(manifestAfterB.formulae, ["fd", "git"])
+  assert.deepEqual(manifestAfterB.npm, ["agy-byom"])
+  assert.ok(manifestAfterB.deleted.formulae.ripgrep)
+  assert.ok(manifestAfterB.deleted.npm["@opencode/browse"])
+  opts = normalizeOptions({ ...opts, manifest: manifestAfterB })
+
+  // Step 4: Mac B auto-uninstalls removedRemotely, Mac A auto-installs missing `fd`
+  const localBFinal = { taps: [], formulae: ["fd", "git"], allFormulae: ["fd", "git"], casks: ["raycast"], npm: ["agy-byom"] }
+  lastSeenB = nextLastSeen(lastSeenB, localBFinal, opts.manifest)
+  const diffAFinal = computeDiff(localA, opts, lastSeenA)
+  assert.deepEqual(diffAFinal.formulae.missing, ["fd"])
+  assert.deepEqual(diffAFinal.formulae.removedRemotely, [])
+
+  const localAFinal = { taps: [], formulae: ["fd", "git"], allFormulae: ["fd", "git"], casks: ["raycast"], npm: ["agy-byom"] }
+  lastSeenA = nextLastSeen(lastSeenA, localAFinal, opts.manifest)
+  assert.equal(computeDiff(localAFinal, opts, lastSeenA).summary.inSync, true)
+  assert.equal(computeDiff(localBFinal, opts, lastSeenB).summary.inSync, true)
+
+  // Step 5: Later, Mac A intentionally re-installs ripgrep -> clears tombstone and syncs to Mac B
+  const localAReinstall = { taps: [], formulae: ["fd", "git", "ripgrep"], allFormulae: ["fd", "git", "ripgrep"], casks: ["raycast"], npm: ["agy-byom"] }
+  const diffAReinstall = computeDiff(localAReinstall, opts, lastSeenA)
+  assert.deepEqual(diffAReinstall.formulae.extra, ["ripgrep"])
+  assert.deepEqual(diffAReinstall.formulae.removedRemotely, [])
+  const manifestReinstall = buildManifest(localAReinstall, opts, { mode: "sync", host: "Mac-A" })
+  assert.deepEqual(manifestReinstall.formulae, ["fd", "git", "ripgrep"])
+  assert.equal(manifestReinstall.deleted.formulae.ripgrep, undefined)
+
+  const optsReinstall = normalizeOptions({ ...opts, manifest: manifestReinstall })
+  const diffBReinstall = computeDiff(localBFinal, optsReinstall, lastSeenB)
+  assert.deepEqual(diffBReinstall.formulae.missing, ["ripgrep"])
+})
+
+test("ignored packages are never marked removedRemotely even when tombstoned", () => {
+  const opts = normalizeOptions({
+    manifest: {
+      formulae: ["git"],
+      deleted: { formulae: { ripgrep: "2026-12-21T00:00:00.000Z" } },
+    },
+    ignore: { formulae: ["ripgrep"] },
+  })
+  const local = { taps: [], formulae: ["git", "ripgrep"], allFormulae: ["git", "ripgrep"], casks: [], npm: [] }
+  const lastSeen = { updatedAt: "2026-12-21T00:00:00.000Z", taps: [], formulae: ["git", "ripgrep"], casks: [], npm: [] }
+  const diff = computeDiff(local, opts, lastSeen)
+  assert.deepEqual(diff.formulae.removedRemotely, [])
+  assert.deepEqual(diff.formulae.ignored, ["ripgrep"])
+  assert.equal(diff.summary.inSync, true)
 })

@@ -187,7 +187,7 @@ test("HTTP service serves UI with macOS Wails frame-ancestors CSP and JSON/SSE e
     url: "/api/autosync/check",
     body: {
       options: {
-        settings: { autoInstallMissing: false },
+        settings: { autoInstallMissing: false, autoUninstallRemoved: false },
         manifest: { formulae: ["ripgrep"], casks: ["wezterm"] },
       },
     },
@@ -201,14 +201,25 @@ test("HTTP service serves UI with macOS Wails frame-ancestors CSP and JSON/SSE e
     url: "/api/autosync/check",
     body: {
       options: {
-        manifest: { formulae: ["git", "fd"], casks: ["raycast", "orbstack"], npm: ["agy-byom", "tsx"] },
+        manifest: {
+          formulae: ["git", "fd"],
+          casks: ["raycast", "orbstack"],
+          npm: ["tsx"],
+          deleted: { npm: { "agy-byom": "2026-12-21T00:00:00.000Z" } },
+        },
       },
     },
   })
   assert.equal(autoOn.status, 202)
   const autoJson = autoOn.json()
   assert.equal(autoJson.triggered, true)
-  assert.deepEqual(autoJson.plan, { taps: [], formulae: ["fd"], casks: ["orbstack"], npm: ["tsx"] })
+  assert.deepEqual(autoJson.plan, {
+    taps: [],
+    formulae: ["fd"],
+    casks: ["orbstack"],
+    npm: ["tsx"],
+    remove: { taps: [], formulae: [], casks: [], npm: ["agy-byom"] },
+  })
 
   // 6. Schedule API lists tasks and triggers npmUpgrade on demand
   const schedRes = await invoke(handler, { method: "GET", url: "/api/schedule" })

@@ -77,7 +77,13 @@
         "taps": [],
         "formulae": [],
         "casks": [],
-        "npm": []
+        "npm": [],
+        "deleted": {
+          "taps": {},
+          "formulae": {},
+          "casks": {},
+          "npm": {}
+        }
       },
       "ignore": {
         "taps": [],
@@ -87,6 +93,7 @@
       },
       "settings": {
         "autoInstallMissing": true,
+        "autoUninstallRemoved": true,
         "autoPushNew": true,
         "leavesOnly": true,
         "includeTaps": true,

@@ -73,8 +73,8 @@ function startPageService(opts) {
     activeWatcher.start()
   }
 
-  // Auto-install missing packages after a short delay (unref'd so short-lived CLI/test processes exit cleanly)
-  if (opts.settings.autoInstallMissing && process.env.MAGPIE_BREW_NO_AUTO_INSTALL !== "1") {
+  // Auto-sync missing/removed packages after a short delay (unref'd so short-lived CLI/test processes exit cleanly)
+  if ((opts.settings.autoInstallMissing || opts.settings.autoUninstallRemoved) && process.env.MAGPIE_BREW_NO_AUTO_INSTALL !== "1") {
     autoSyncTimer = setTimeout(() => {
       autoSyncTimer = null
       runAutoInstallCheck(opts).catch(() => {})
