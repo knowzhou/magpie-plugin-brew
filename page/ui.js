@@ -796,11 +796,9 @@
     $("hostBadge").textContent = env.hostname || "macOS"
     const verEl = $("verBadge")
     if (verEl) {
-      if (state.pluginVersion || state.uiVersion) {
-        const vPart = state.pluginVersion ? `v${state.pluginVersion}` : ""
-        const hPart = state.uiVersion ? state.uiVersion.slice(0, 6) : ""
-        verEl.textContent = vPart && hPart ? `${vPart} · ${hPart}` : (vPart || hPart)
-        verEl.title = `Brew Sync ${vPart}${state.uiVersion ? ` (UI ${state.uiVersion})` : ""}`.trim()
+      if (state.pluginVersion) {
+        verEl.textContent = `v${state.pluginVersion}`
+        verEl.title = `Brew Sync v${state.pluginVersion}`
         verEl.hidden = false
       } else {
         verEl.hidden = true
