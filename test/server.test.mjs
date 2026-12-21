@@ -244,16 +244,14 @@ test("HTTP service serves UI with macOS Wails frame-ancestors CSP and JSON/SSE e
   assert.match(svcStream.text, /event: done/)
   assert.ok(calls.some((a) => a.join(" ") === "services restart redis"))
 
-  const svcRemove = await invoke(handler, {
+  const svcCleanup = await invoke(handler, {
     method: "POST",
     url: "/api/services/action",
-    body: { name: "redis", action: "remove", uninstallFormula: true },
+    body: { action: "cleanup" },
   })
-  assert.equal(svcRemove.status, 202)
-  const svcRmStream = await invoke(handler, { method: "GET", url: `/api/jobs/${svcRemove.json().job.id}/stream` })
-  assert.match(svcRmStream.text, /event: done/)
-  assert.ok(calls.some((a) => a.join(" ") === "services stop redis"))
-  assert.ok(calls.some((a) => a.join(" ") === "uninstall --formula redis"))
+  assert.equal(svcCleanup.status, 202)
+  const svcClStream = await invoke(handler, { method: "GET", url: `/api/jobs/${svcCleanup.json().job.id}/stream` })
+  assert.match(svcClStream.text, /event: done/)
   assert.ok(calls.some((a) => a.join(" ") === "services cleanup"))
 
   // 8. Doctor API returns structured brew doctor result

@@ -228,13 +228,9 @@
       svcRun: "Run Once",
       svcRestart: "Restart",
       svcStop: "Stop",
-      svcDelete: "Delete",
       svcCleanup: "Cleanup",
-      svcRestoreHidden: (n) => `Show Hidden (${n})`,
       restartAll: "Restart All",
       stopAll: "Stop All",
-      confirmDeleteService: (name) => `Stop service "${name}", remove its launchd plist, and clean up stale files?`,
-      alsoUninstallFormula: "Also uninstall formula (removes it from Services list completely)",
       svcStarted: "Running",
       svcStopped: "Stopped",
       svcError: (code) => code !== null ? `Error (${code})` : "Error",
@@ -368,13 +364,9 @@
       svcRun: "单次运行",
       svcRestart: "重启",
       svcStop: "停止",
-      svcDelete: "删除",
       svcCleanup: "清理失效服务",
-      svcRestoreHidden: (n) => `恢复隐藏 (${n})`,
       restartAll: "全部重启",
       stopAll: "全部停止",
-      confirmDeleteService: (name) => `确定停止「${name}」后台服务、移除 launchd 启动项并清理残留配置吗？`,
-      alsoUninstallFormula: "同时卸载对应 Formula（彻底从服务列表中移除）",
       svcStarted: "运行中",
       svcStopped: "已停止",
       svcError: (code) => code !== null ? `异常 (${code})` : "异常",
@@ -508,13 +500,9 @@
       svcRun: "單次執行",
       svcRestart: "重啟",
       svcStop: "停止",
-      svcDelete: "刪除",
       svcCleanup: "清理失效服務",
-      svcRestoreHidden: (n) => `恢復隱藏 (${n})`,
       restartAll: "全部重啟",
       stopAll: "全部停止",
-      confirmDeleteService: (name) => `確定停止「${name}」背景服務、移除 launchd 啟動項並清理殘留設定嗎？`,
-      alsoUninstallFormula: "同時解除安裝對應 Formula（徹底從服務清單中移除）",
       svcStarted: "執行中",
       svcStopped: "已停止",
       svcError: (code) => code !== null ? `錯誤 (${code})` : "錯誤",
@@ -648,13 +636,9 @@
       svcRun: "1回実行",
       svcRestart: "再起動",
       svcStop: "停止",
-      svcDelete: "削除",
       svcCleanup: "クリーンアップ",
-      svcRestoreHidden: (n) => `非表示を戻す (${n})`,
       restartAll: "すべて再起動",
       stopAll: "すべて停止",
-      confirmDeleteService: (name) => `サービス「${name}」を停止し、launchd 設定を削除してクリーンアップしますか？`,
-      alsoUninstallFormula: "対応する Formula もアンインストール（サービス一覧から完全に削除）",
       svcStarted: "実行中",
       svcStopped: "停止",
       svcError: (code) => code !== null ? `エラー (${code})` : "エラー",
@@ -1333,12 +1317,6 @@
       : `${t.servicesMeta(running, list.length)}${stamp}`
     $("btnRestartAllServices").disabled = list.length === 0
     $("btnStopAllServices").disabled = running === 0
-    const hiddenCount = (svcState.hiddenServices || []).length
-    const restoreBtn = $("btnRestoreServices")
-    if (restoreBtn) {
-      restoreBtn.hidden = hiddenCount === 0
-      if (hiddenCount > 0) restoreBtn.textContent = t.svcRestoreHidden(hiddenCount)
-    }
 
     emptyEl.hidden = list.length > 0
     emptyEl.textContent = svcState.error || t.noServices
@@ -1419,28 +1397,9 @@
         acts.append(bStart, bRun)
       }
 
-      const bDel = document.createElement("button")
-      bDel.type = "button"
-      bDel.className = "btn small danger"
-      bDel.textContent = t.svcDelete
-      bDel.onclick = () => confirmAndDeleteService(s.name)
-      acts.append(bDel)
-
       li.append(info, acts)
       return li
     }))
-  }
-
-  async function confirmAndDeleteService(name) {
-    const { confirmed, extraChecked } = await openConfirm({
-      title: L().svcDelete,
-      message: L().confirmDeleteService(name),
-      okText: L().svcDelete,
-      extraLabel: L().alsoUninstallFormula,
-      extraChecked: false,
-    })
-    if (!confirmed) return
-    await runJob("./api/services/action", { name, action: "remove", uninstallFormula: extraChecked }, () => loadServices())
   }
 
   async function loadServices({ manual = false } = {}) {
@@ -1967,14 +1926,6 @@
     } finally {
       btn.disabled = false
       btn.textContent = L().refresh
-    }
-  }
-  $("btnRestoreServices").onclick = async () => {
-    try {
-      await api("./api/prefs", { method: "POST", body: { hiddenServices: [] } })
-      await loadServices()
-    } catch (err) {
-      showError(String(err?.message || err))
     }
   }
   $("btnRefreshServices").onclick = () => loadServices({ manual: true })
