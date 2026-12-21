@@ -26,8 +26,17 @@
     } else if (isJa) {
       statusEl.textContent = "Brew 同期サービスに接続中…"
     }
+    const bust = (raw) => {
+      try {
+        const u = new URL(raw, window.location.href)
+        u.searchParams.set("_t", String(Date.now()))
+        return u.toString()
+      } catch {
+        return raw
+      }
+    }
     if (magpie.service) {
-      window.location.replace(magpie.service)
+      window.location.replace(bust(magpie.service))
       return
     }
     let port = 3488
@@ -36,7 +45,7 @@
       const p = Number(opts?.port)
       if (Number.isInteger(p) && p >= 1 && p <= 65535) port = p
     } catch {}
-    window.location.replace(`http://127.0.0.1:${port}/`)
+    window.location.replace(bust(`http://127.0.0.1:${port}/`))
   } catch (err) {
     statusEl.textContent = `Failed to start Brew Sync: ${err?.message || err}`
   }

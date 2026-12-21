@@ -24,7 +24,7 @@
       const p = Number(opts?.port)
       if (Number.isInteger(p) && p >= 1 && p <= 65535) port = p
     } catch {}
-    window.location.replace(`http://127.0.0.1:${port}/panel.html`)
+    window.location.replace(`http://127.0.0.1:${port}/panel.html?_t=${Date.now()}`)
   } catch (err) {
     statusEl.textContent = `Brew Sync panel failed: ${err?.message || err}`
   }

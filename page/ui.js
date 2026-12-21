@@ -1636,6 +1636,17 @@
     }
   }
 
+  function reloadForNewUi(ver) {
+    try {
+      const nextUrl = new URL(window.location.href)
+      nextUrl.searchParams.set("v", ver)
+      nextUrl.searchParams.set("_r", String(Date.now()))
+      window.location.replace(nextUrl.toString())
+    } catch {
+      window.location.reload()
+    }
+  }
+
   // --- Data loading & option persistence ---
   async function loadAll({ refresh = false, autoPush = true } = {}) {
     showError("")
@@ -1648,9 +1659,7 @@
       if (data.pluginVersion) state.pluginVersion = data.pluginVersion
       if (data.uiVersion) {
         if (state.uiVersion && state.uiVersion !== data.uiVersion) {
-          const nextUrl = new URL(window.location.href)
-          nextUrl.searchParams.set("v", data.uiVersion)
-          window.location.replace(nextUrl.toString())
+          reloadForNewUi(data.uiVersion)
           return
         }
         state.uiVersion = data.uiVersion
@@ -1945,6 +1954,12 @@
     btn.disabled = true
     btn.textContent = L().refreshing
     try {
+      // Fast check (<5ms) for UI updates before running slower brew/npm inventory refresh
+      const health = await api(`./api/health?t=${Date.now()}`, { retries: 1 }).catch(() => null)
+      if (health?.uiVersion && state.uiVersion && health.uiVersion !== state.uiVersion) {
+        reloadForNewUi(health.uiVersion)
+        return
+      }
       await loadAll({ refresh: true })
       if (state.tab === "services") await loadServices({ manual: true })
       if (state.tab === "config") await loadConfig({ manual: true })
@@ -2135,6 +2150,14 @@
       } catch {
         return
       }
+      es.addEventListener("ready", (ev) => {
+        try {
+          const info = JSON.parse(ev.data)
+          if (info?.uiVersion && state.uiVersion && info.uiVersion !== state.uiVersion) {
+            reloadForNewUi(info.uiVersion)
+          }
+        } catch {}
+      })
       es.addEventListener("inventory-changed", () => {
         if (!state.eventSource && !state.autoPushing) {
           state.lastAutoPushKey = ""

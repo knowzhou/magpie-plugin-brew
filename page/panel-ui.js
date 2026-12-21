@@ -473,6 +473,17 @@
       } catch {
         return
       }
+      es.addEventListener("ready", (ev) => {
+        try {
+          const info = JSON.parse(ev.data)
+          if (info?.uiVersion && state.uiVersion && info.uiVersion !== state.uiVersion) {
+            const nextUrl = new URL(window.location.href)
+            nextUrl.searchParams.set("v", info.uiVersion)
+            nextUrl.searchParams.set("_r", String(Date.now()))
+            window.location.replace(nextUrl.toString())
+          }
+        } catch {}
+      })
       es.addEventListener("inventory-changed", () => {
         if (!state.es && !state.autoPushing) {
           state.lastAutoPushKey = ""
