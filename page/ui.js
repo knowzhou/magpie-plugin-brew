@@ -1044,7 +1044,7 @@
       const localMap = new Map()
       for (const f of inv.formulae || []) localMap.set(`formula:${f.name}`, { version: f.version, latest: f.latestVersion, outdated: f.outdated, desc: f.desc })
       for (const c of inv.casks || []) localMap.set(`cask:${c.name}`, { displayName: c.displayName, version: c.version, latest: c.latestVersion, outdated: c.outdated, desc: c.desc })
-      for (const p of inv.npm?.packages || []) localMap.set(`npm:${p.name}`, { version: p.version, latest: "", outdated: false, desc: "" })
+      for (const p of inv.npm?.packages || []) localMap.set(`npm:${p.name}`, { version: p.version, latest: p.latestVersion || "", outdated: Boolean(p.outdated), desc: p.desc || "" })
       for (const tap of inv.taps || []) localMap.set(`tap:${tap}`, { version: "", latest: "", outdated: false, desc: "" })
 
       for (const [kind, list] of [
@@ -1092,10 +1092,11 @@
           rows.push({ kind: "tap", name: tap, version: "", latest: "", outdated: false, desc: "", installedLocally: true })
         }
       }
-      if (k === "all" || k === "npm" || k === "synced") {
+      if (k === "all" || k === "npm" || k === "outdated" || k === "synced") {
         for (const pkg of inv.npm?.packages || []) {
+          if (k === "outdated" && !pkg.outdated) continue
           if (k === "synced" && !syncedSets.npm.has(pkg.name)) continue
-          rows.push({ kind: "npm", name: pkg.name, version: pkg.version, latest: "", outdated: false, desc: "", installedLocally: true })
+          rows.push({ kind: "npm", name: pkg.name, version: pkg.version, latest: pkg.latestVersion || "", outdated: Boolean(pkg.outdated), desc: pkg.desc || "", installedLocally: true })
         }
       }
     }
@@ -1198,10 +1199,10 @@
         restoreBtn.onclick = () => toggleIgnore(r.kind, r.name, false)
         acts.append(restoreBtn)
       } else {
-        if (r.outdated || r.kind === "npm") {
+        if (r.outdated) {
           const up = document.createElement("button")
           up.type = "button"
-          up.className = r.outdated ? "btn small primary" : "btn small"
+          up.className = "btn small primary"
           up.textContent = t.upgrade
           up.onclick = () => runJob("/api/upgrade", { packages: [r.name], kind: r.kind })
           acts.append(up)

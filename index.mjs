@@ -206,6 +206,8 @@ export const BrewSync = async (_input, rawOptions) => {
             out.npm = (inv.npm?.packages || []).filter(filterPkg).map((p) => ({
               name: p.name,
               version: p.version,
+              latestVersion: p.latestVersion || "",
+              outdated: Boolean(p.outdated),
             }))
           }
           return out

@@ -243,7 +243,7 @@
 
     const upBtn = $("pUpgrade")
     const outdated = inv.summary?.outdated || 0
-    upBtn.hidden = !env.installed || outdated === 0
+    upBtn.hidden = (!env.installed && !inv.npm?.installed) || outdated === 0
     if (!upBtn.hidden) upBtn.textContent = t.upgrade(outdated)
 
     const stats = [
