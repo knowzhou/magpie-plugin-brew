@@ -310,7 +310,9 @@
       const data = await api("./api/diff", { method: "POST", body: { options: opts, refresh } })
       if (data.uiVersion) {
         if (state.uiVersion && state.uiVersion !== data.uiVersion) {
-          window.location.reload()
+          const nextUrl = new URL(window.location.href)
+          nextUrl.searchParams.set("v", data.uiVersion)
+          window.location.replace(nextUrl.toString())
           return
         }
         state.uiVersion = data.uiVersion
