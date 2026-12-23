@@ -425,7 +425,208 @@ test("auto-sync continues remaining steps on partial failure and refreshes lastS
     const seen = await loadLastSeen(statePath)
     // Auto-installed `fd` MUST now be recorded in lastSeen so a later terminal uninstall is detected as removedLocally!
     assert.ok(seen.formulae.includes("fd"))
+
+    // Automatic re-run backs off `dep-blocked` instead of infinitely re-enqueuing failing uninstall jobs
+    const secondAuto = await runAutoInstallCheck(opts, { manual: false })
+    assert.equal(secondAuto.triggered, false)
+    assert.equal(secondAuto.reason, "backed_off")
+
+    // Manual trigger (`manual: true`, e.g. user clicking "Run Now") bypasses backoff and retries immediately
+    const manualRetry = await runAutoInstallCheck(opts, { manual: true })
+    assert.equal(manualRetry.triggered, true)
+    assert.deepEqual(manualRetry.plan.remove.formulae, ["dep-blocked"])
+    const retryStream = await invoke(handler, { method: "GET", url: `/api/jobs/${manualRetry.job.id}/stream` })
+    assert.match(retryStream.text, /event: done/)
   } finally {
     await rm(tmpDir, { recursive: true, force: true })
   }
+})
+
+test("UI uninstall with keepInManifest=true forgets package from lastSeen so autoPushNew never deletes it from manifest", async () => {
+  const tmpDir = await mkdtemp(path.join(os.tmpdir(), "brew-sync-keep-"))
+  const statePath = path.join(tmpDir, "last-seen.json")
+  const prefsPath = path.join(tmpDir, "local-prefs.json")
+  const installed = new Set(["git", "ripgrep"])
+
+  const spawnFn = (args) => {
+    const child = new EventEmitter()
+    child.stdout = new PassThrough()
+    child.stderr = new PassThrough()
+    child.killed = false
+    child.kill = () => { child.killed = true; child.emit("close", 143) }
+    queueMicrotask(() => {
+      if (args[0] === "uninstall") {
+        for (const p of args.slice(2)) installed.delete(p)
+      }
+      child.stdout.end()
+      child.stderr.end()
+      child.emit("close", 0)
+    })
+    return child
+  }
+
+  try {
+    const opts = { manifest: { formulae: ["git", "ripgrep"] } }
+    const { handler, jobManager } = createBrewServer({
+      getInventoryFn: async () => ({
+        env: { platform: "darwin", arch: "arm64", hostname: "Test-Mac", installed: true, version: "7.0.0", prefix: "/opt/homebrew" },
+        npm: { installed: false, version: "", packages: [] },
+        taps: [],
+        formulae: [...installed].sort().map((name) => ({
+          name, shortName: name, tap: "homebrew/core", desc: "", version: "1.0.0", latestVersion: "1.0.0", outdated: false, installedOnRequest: true, isLeaf: true, kind: "formula",
+        })),
+        casks: [],
+        leaves: [...installed].sort(),
+        summary: { taps: 0, formulae: installed.size, leaves: installed.size, casks: 0, npm: 0, outdated: 0 },
+      }),
+      getInitialOptions: () => opts,
+      statePath,
+      prefsPath,
+    })
+    jobManager.spawnFn = spawnFn
+
+    // Seed lastSeen with both git and ripgrep
+    const initial = await invoke(handler, { method: "POST", url: "/api/diff", body: { options: opts, refresh: true } })
+    assert.equal(initial.json().diff.summary.inSync, true)
+
+    // User uninstalls ripgrep in UI and UNCHECKS "Also remove from synced manifest" -> keepInManifest: true
+    const unRes = await invoke(handler, {
+      method: "POST",
+      url: "/api/uninstall",
+      body: { packages: ["ripgrep"], kind: "formula", keepInManifest: true },
+    })
+    assert.equal(unRes.status, 202)
+    const stream = await invoke(handler, { method: "GET", url: `/api/jobs/${unRes.json().job.id}/stream` })
+    assert.match(stream.text, /event: done/)
+
+    // Subsequent diff MUST classify ripgrep as missing (NOT removedLocally), keeping it in synced manifest!
+    const after = await invoke(handler, { method: "POST", url: "/api/diff", body: { options: opts, refresh: true } })
+    const afterDiff = after.json().diff
+    assert.deepEqual(afterDiff.formulae.removedLocally, [])
+    assert.deepEqual(afterDiff.formulae.missing, ["ripgrep"])
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true })
+  }
+})
+
+test("nextLastSeen excludes tombstoned fresh re-installs and writeJsonAtomic serializes concurrent writes safely", async () => {
+  const { emptyLastSeen, nextLastSeen, saveLastSeen } = await import("../lib/state.mjs")
+  const prev = { ...emptyLastSeen(), updatedAt: "2026-12-22T00:00:00.000Z", formulae: ["git", "stale-deleted"] }
+  const manifest = {
+    formulae: ["git"],
+    deleted: {
+      formulae: {
+        "stale-deleted": "2026-12-22T01:00:00.000Z",
+        "fresh-reinstall": "2026-12-22T01:00:00.000Z",
+      },
+    },
+  }
+  const updated = nextLastSeen(prev, { formulae: ["git", "stale-deleted", "fresh-reinstall"] }, manifest)
+  // stale-deleted WAS in prev so it stays in lastSeen (classified as removedRemotely);
+  // fresh-reinstall was NOT in prev so background watcher must NOT add it to lastSeen (stays classified as extra).
+  assert.deepEqual(updated.formulae, ["git", "stale-deleted"])
+
+  const tmpDir = await mkdtemp(path.join(os.tmpdir(), "brew-sync-atomic-"))
+  const statePath = path.join(tmpDir, "last-seen.json")
+  try {
+    await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        saveLastSeen({ ...emptyLastSeen(), updatedAt: new Date().toISOString(), formulae: [`pkg-${i}`] }, statePath)
+      )
+    )
+    const finalSeen = await loadLastSeen(statePath)
+    assert.equal(finalSeen.formulae.length, 1)
+    assert.match(finalSeen.formulae[0], /^pkg-\d+$/)
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true })
+  }
+})
+
+test("SSE /api/events broadcasts job-active and job-done, and JobManager cancels running and queued jobs cleanly", async () => {
+  let releaseFirst
+  const firstBlocked = new Promise((r) => { releaseFirst = r })
+  const spawnFn = (args) => {
+    const child = new EventEmitter()
+    child.stdout = new PassThrough()
+    child.stderr = new PassThrough()
+    child.killed = false
+    child.kill = () => {
+      child.killed = true
+      child.stdout.end()
+      child.stderr.end()
+      child.emit("close", 143)
+    }
+    if (args.includes("slow-pkg")) {
+      firstBlocked.then(() => {
+        if (!child.killed) {
+          child.stdout.end()
+          child.stderr.end()
+          child.emit("close", 0)
+        }
+      })
+    } else {
+      queueMicrotask(() => {
+        child.stdout.end()
+        child.stderr.end()
+        child.emit("close", 0)
+      })
+    }
+    return child
+  }
+
+  const { handler } = createBrewServer({
+    getInventoryFn: async () => ({
+      env: { platform: "darwin", arch: "arm64", hostname: "Test-Mac", installed: true, version: "7.0.0", prefix: "/opt/homebrew" },
+      npm: { installed: false, version: "", packages: [] },
+      taps: [],
+      formulae: [],
+      casks: [],
+      leaves: [],
+      summary: { taps: 0, formulae: 0, leaves: 0, casks: 0, npm: 0, outdated: 0 },
+    }),
+    jobs: new JobManager({ spawnFn }),
+    statePath: null,
+  })
+
+  // Open persistent /api/events stream
+  const evReq = new PassThrough()
+  evReq.method = "GET"
+  evReq.url = "/api/events"
+  evReq.headers = { host: "127.0.0.1:3488", origin: "null" }
+  evReq.end()
+  const evChunks = []
+  const evRes = {
+    writeHead() {},
+    write(c) { evChunks.push(String(c)) },
+    end(c) { if (c) evChunks.push(String(c)) },
+  }
+  await handler(evReq, evRes)
+  assert.ok(evChunks.join("").includes("event: ready"))
+
+  // Enqueue running job 1 (slow-pkg) and queued job 2 (queued-pkg)
+  const j1Res = await invoke(handler, { method: "POST", url: "/api/install", body: { packages: ["slow-pkg"], kind: "formula" } })
+  const j2Res = await invoke(handler, { method: "POST", url: "/api/install", body: { packages: ["queued-pkg"], kind: "formula" } })
+  const j1 = j1Res.json().job
+  const j2 = j2Res.json().job
+
+  // Mid-job /api/diff reports busy: true
+  const midDiff = await invoke(handler, { method: "POST", url: "/api/diff", body: { options: {} } })
+  assert.equal(midDiff.json().busy, true)
+
+  // Cancel queued job 2 before it starts, then cancel running job 1
+  const cancel2 = await invoke(handler, { method: "POST", url: `/api/jobs/${j2.id}/cancel` })
+  assert.equal(cancel2.status, 200)
+  const j2State = await invoke(handler, { method: "GET", url: `/api/jobs/${j2.id}` })
+  assert.equal(j2State.json().status, "cancelled")
+
+  const cancel1 = await invoke(handler, { method: "POST", url: `/api/jobs/${j1.id}/cancel` })
+  assert.equal(cancel1.status, 200)
+  releaseFirst()
+  const s1 = await invoke(handler, { method: "GET", url: `/api/jobs/${j1.id}/stream` })
+  assert.match(s1.text, /event: done/)
+
+  const combinedEvents = evChunks.join("")
+  assert.match(combinedEvents, /event: job-active/)
+  assert.match(combinedEvents, /event: job-done/)
+  evReq.emit("close")
 })

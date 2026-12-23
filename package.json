@@ -1,6 +1,6 @@
 {
   "name": "magpie-plugin-brew",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Homebrew (formulae, casks, and taps) package manager and multi-Mac sync plugin for Magpie",
   "type": "module",
   "main": "./index.mjs",

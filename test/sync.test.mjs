@@ -342,3 +342,105 @@ test("buildManifest merge excludes removedRemotely so manual merge never resurre
   assert.deepEqual(merged.formulae, ["fd", "git"])
   assert.ok(merged.deleted.formulae.ripgrep)
 })
+
+test("ignore list matches tap-qualified and bare package names in both directions", () => {
+  // Ignore has tap-qualified name while manifest/local uses bare name (and vice versa)
+  const opts = normalizeOptions({
+    manifest: {
+      formulae: ["opencode", "git"],
+      casks: ["nikitabobko/tap/aerospace"],
+    },
+    ignore: {
+      formulae: ["anomalyco/tap/opencode"],
+      casks: ["aerospace"],
+    },
+  })
+  const local = {
+    taps: [],
+    formulae: ["git", "opencode"],
+    allFormulae: ["git", "opencode"],
+    casks: ["nikitabobko/tap/aerospace"],
+    npm: [],
+  }
+  const diff = computeDiff(local, opts)
+  assert.deepEqual(diff.formulae.ignored, ["opencode"])
+  assert.deepEqual(diff.formulae.synced, ["git"])
+  assert.deepEqual(diff.casks.ignored, ["nikitabobko/tap/aerospace"])
+  assert.equal(diff.summary.inSync, true)
+
+  const built = buildManifest(
+    local,
+    normalizeOptions({ manifest: { formulae: ["git"], casks: [] }, ignore: opts.ignore }),
+    { mode: "sync", host: "Mac-A" }
+  )
+  assert.deepEqual(built.formulae, ["git"])
+  assert.deepEqual(built.casks, [])
+})
+
+test("installedAt vs tombstone timestamp distinguishes fresh re-install from stale pre-existing copy", () => {
+  const opts = normalizeOptions({
+    manifest: {
+      formulae: ["git"],
+      deleted: {
+        formulae: {
+          "fresh-pkg": "2026-12-20T00:00:00.000Z",
+          "stale-pkg": "2026-12-20T00:00:00.000Z",
+        },
+      },
+    },
+  })
+  // Even if lastSeen falsely contains fresh-pkg (e.g. from a background snapshot) and lacks stale-pkg,
+  // hard on-disk install timestamps win:
+  const lastSeen = {
+    updatedAt: "2026-12-21T00:00:00.000Z",
+    taps: [],
+    formulae: ["git", "fresh-pkg"],
+    casks: [],
+    npm: [],
+  }
+  const local = {
+    taps: [],
+    formulae: ["git", "fresh-pkg", "stale-pkg"],
+    allFormulae: ["git", "fresh-pkg", "stale-pkg"],
+    casks: [],
+    npm: [],
+    installedAt: {
+      formulae: {
+        git: "2026-12-01T00:00:00.000Z",
+        "fresh-pkg": "2026-12-22T00:00:00.000Z", // installed AFTER deletion -> extra
+        "stale-pkg": "2026-12-10T00:00:00.000Z", // installed BEFORE deletion -> removedRemotely
+      },
+    },
+  }
+  const diff = computeDiff(local, opts, lastSeen)
+  assert.deepEqual(diff.formulae.extra, ["fresh-pkg"])
+  assert.deepEqual(diff.formulae.removedRemotely, ["stale-pkg"])
+})
+
+test("buildManifest replace preserves ignored manifest entries and never tombstones dependency-installed formulae", () => {
+  const opts = normalizeOptions({
+    manifest: {
+      formulae: ["git", "pcre2", "work-only-cli", "truly-removed"],
+    },
+    ignore: {
+      formulae: ["work-only-cli"],
+    },
+    settings: {
+      leavesOnly: true,
+    },
+  })
+  // pcre2 is still installed on this Mac as a dependency (in allFormulae, not leaves),
+  // while truly-removed is completely uninstalled from this Mac.
+  const local = {
+    taps: [],
+    formulae: ["git"],
+    allFormulae: ["git", "pcre2"],
+    casks: [],
+    npm: [],
+  }
+  const replaced = buildManifest(local, opts, { mode: "replace", host: "Mac-A", now: "2026-12-23T00:00:00.000Z" })
+  assert.deepEqual(replaced.formulae, ["git", "work-only-cli"])
+  assert.equal(replaced.deleted.formulae.pcre2, undefined)
+  assert.equal(replaced.deleted.formulae["work-only-cli"], undefined)
+  assert.equal(replaced.deleted.formulae["truly-removed"], "2026-12-23T00:00:00.000Z")
+})

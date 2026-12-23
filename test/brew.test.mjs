@@ -1,6 +1,19 @@
 import assert from "node:assert/strict"
+import { mkdtemp, mkdir, rm } from "node:fs/promises"
+import os from "node:os"
+import path from "node:path"
 import test from "node:test"
-import { assertValidNames, inventoryToSyncLists, parseBrewConfig, parseDoctorOutput, parseInstalledInfo, parseServicesList } from "../lib/brew.mjs"
+import {
+  assertValidNames,
+  birthtimeIso,
+  inventoryToSyncLists,
+  parseBrewConfig,
+  parseDoctorOutput,
+  parseInstalledInfo,
+  parseServicesList,
+  resolveTapsDir,
+  tapDir,
+} from "../lib/brew.mjs"
 
 test("parseInstalledInfo parses Homebrew JSON v2 formulae and casks", () => {
   const sample = {
@@ -151,4 +164,23 @@ test("inventoryToSyncLists keeps explicitly requested formulae even when another
   const lists = inventoryToSyncLists({ taps: [], leaves: ["yt-dlp"], ...parsed }, { leavesOnly: true })
   assert.deepEqual(lists.formulae, ["python@3.13", "yt-dlp"])
   assert.deepEqual(lists.allFormulae, ["pcre2", "python@3.13", "yt-dlp"])
+})
+
+test("shortName normalization, tap directory resolution, and install timestamps work across layouts", async (t) => {
+  const parsed = parseInstalledInfo({
+    formulae: [{ full_name: "anomalyco/tap/opencode", installed: [{ version: "1.0.0", installed_on_request: true }] }],
+    casks: [{ full_token: "nikitabobko/tap/aerospace", installed: "0.18.0", version: "0.18.0" }],
+  })
+  assert.equal(parsed.formulae[0].shortName, "opencode")
+  assert.equal(parsed.casks[0].shortName, "aerospace")
+
+  const intelRoot = await mkdtemp(path.join(os.tmpdir(), "brew-intel-taps-"))
+  t.after(() => rm(intelRoot, { recursive: true, force: true }))
+  const tapsRoot = path.join(intelRoot, "Homebrew", "Library", "Taps")
+  const sampleTap = tapDir(tapsRoot, "AnomalyCo/Tap")
+  await mkdir(sampleTap, { recursive: true })
+
+  assert.equal(resolveTapsDir(intelRoot), tapsRoot)
+  const ts = await birthtimeIso(sampleTap)
+  assert.ok(ts && Number.isFinite(Date.parse(ts)))
 })

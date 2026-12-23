@@ -775,7 +775,9 @@
     filterText: "",
     options: null,
     inventory: null,
+    localLists: null,
     diff: null,
+    serverBusy: false,
     services: null,
     servicesUpdatedAt: "",
     doctor: null,
@@ -857,6 +859,7 @@
     } else {
       warn.hidden = true
     }
+    $("btnUpdate").disabled = !env.installed
 
     const outdated = inv.summary?.outdated || 0
     const upBtn = $("btnUpgradeAll")
@@ -954,8 +957,16 @@
       if (!validKeys.has(k)) state.selectedMissing.delete(k)
     }
 
+    const canInstallItem = (item) => item.kind === "npm"
+      ? Boolean(state.inventory?.npm?.installed)
+      : Boolean(state.inventory?.env?.installed)
+    const activeMissing = state.selectedMissing.size > 0
+      ? missingItems.filter((x) => state.selectedMissing.has(`${x.kind}:${x.name}`))
+      : missingItems
+    const runnableMissing = activeMissing.filter(canInstallItem)
+
     const pullBtn = $("btnPullMissing")
-    pullBtn.disabled = missingItems.length === 0 || (!state.inventory?.env?.installed && !state.inventory?.npm?.installed)
+    pullBtn.disabled = runnableMissing.length === 0
     pullBtn.textContent = state.selectedMissing.size > 0
       ? t.pullSelected(state.selectedMissing.size)
       : t.pullMissing
@@ -1016,6 +1027,7 @@
       b1.type = "button"
       b1.className = "btn small primary"
       b1.textContent = t.install
+      b1.disabled = !canInstallItem(item)
       b1.onclick = () => runJob("/api/install", { packages: [item.name], kind: item.kind })
 
       const b2 = document.createElement("button")
@@ -1066,9 +1078,16 @@
       b2.type = "button"
       b2.className = "btn small"
       b2.textContent = t.install
+      b2.disabled = !canInstallItem(item)
       b2.onclick = () => runJob("/api/install", { packages: [item.name], kind: item.kind })
 
-      right.append(b1, b2)
+      const b3 = document.createElement("button")
+      b3.type = "button"
+      b3.className = "btn small"
+      b3.textContent = t.ignore
+      b3.onclick = () => toggleIgnore(item.kind, item.name, true)
+
+      right.append(b1, b2, b3)
     })
 
     makeSection(t.removedRemotelyTitle(removedRemotelyItems.length), removedRemotelyItems, (right, item) => {
@@ -1117,17 +1136,19 @@
       npm: opts.ignore.npm || [],
     }
     const inList = (lists, kind, name) => (lists[kind] || []).some((x) => matchesPkg(kind, x, name))
-    const syncedSets = {
-      tap: new Set(diff?.taps?.synced || []),
-      formula: new Set(diff?.formulae?.synced || []),
-      cask: new Set(diff?.casks?.synced || []),
-      npm: new Set(diff?.npm?.synced || []),
+    const syncedLists = {
+      tap: diff?.taps?.synced || [],
+      formula: diff?.formulae?.synced || [],
+      cask: diff?.casks?.synced || [],
+      npm: diff?.npm?.synced || [],
     }
+    const isSynced = (kind, name) => (syncedLists[kind] || []).some((x) => matchesPkg(kind, x, name))
 
     const q = state.filterText.trim().toLowerCase()
     const cat = ["formula", "cask", "npm", "tap"].includes(state.tab) ? state.tab : "formula"
     const catKey = keyForKind(cat)
     const k = (cat === "tap" && state.kindFilter === "outdated") ? "all" : state.kindFilter
+    const canInstallCat = cat === "npm" ? Boolean(inv.npm?.installed) : Boolean(inv.env?.installed)
 
     let rows = []
     if (k === "missing") {
@@ -1145,10 +1166,19 @@
       }
     } else if (k === "ignored") {
       const localMap = new Map()
+      const localShortMap = new Map()
       if (cat === "formula") {
-        for (const f of inv.formulae || []) localMap.set(f.name, { version: f.version, latest: f.latestVersion, outdated: f.outdated, desc: f.desc })
+        for (const f of inv.formulae || []) {
+          const rec = { version: f.version, latest: f.latestVersion, outdated: f.outdated, desc: f.desc }
+          localMap.set(f.name, rec)
+          localShortMap.set(shortName(f.name), rec)
+        }
       } else if (cat === "cask") {
-        for (const c of inv.casks || []) localMap.set(c.name, { displayName: c.displayName, version: c.version, latest: c.latestVersion, outdated: c.outdated, desc: c.desc })
+        for (const c of inv.casks || []) {
+          const rec = { displayName: c.displayName, version: c.version, latest: c.latestVersion, outdated: c.outdated, desc: c.desc }
+          localMap.set(c.name, rec)
+          localShortMap.set(shortName(c.name), rec)
+        }
       } else if (cat === "npm") {
         for (const p of inv.npm?.packages || []) localMap.set(p.name, { version: p.version, latest: p.latestVersion || "", outdated: Boolean(p.outdated), desc: p.desc || "" })
       } else if (cat === "tap") {
@@ -1156,7 +1186,7 @@
       }
 
       for (const name of opts.ignore[catKey] || []) {
-        const meta = localMap.get(name)
+        const meta = localMap.get(name) || ((cat === "formula" || cat === "cask") ? localShortMap.get(shortName(name)) : undefined)
         rows.push({
           kind: cat,
           name,
@@ -1175,24 +1205,24 @@
         : inv.formulae
       for (const f of list) {
         if (k === "outdated" && !f.outdated) continue
-        if (k === "synced" && !syncedSets.formula.has(f.name) && !syncedSets.formula.has(f.shortName)) continue
+        if (k === "synced" && !isSynced("formula", f.name)) continue
         rows.push({ kind: "formula", name: f.name, version: f.version, latest: f.latestVersion, outdated: f.outdated, desc: f.desc, tap: f.tap, installedLocally: true })
       }
     } else if (cat === "cask") {
       for (const c of inv.casks) {
         if (k === "outdated" && !c.outdated) continue
-        if (k === "synced" && !syncedSets.cask.has(c.name) && !syncedSets.cask.has(c.shortName)) continue
+        if (k === "synced" && !isSynced("cask", c.name)) continue
         rows.push({ kind: "cask", name: c.name, displayName: c.displayName, version: c.version, latest: c.latestVersion, outdated: c.outdated, desc: c.desc, tap: c.tap, installedLocally: true })
       }
     } else if (cat === "npm") {
       for (const pkg of inv.npm?.packages || []) {
         if (k === "outdated" && !pkg.outdated) continue
-        if (k === "synced" && !syncedSets.npm.has(pkg.name)) continue
+        if (k === "synced" && !isSynced("npm", pkg.name)) continue
         rows.push({ kind: "npm", name: pkg.name, version: pkg.version, latest: pkg.latestVersion || "", outdated: Boolean(pkg.outdated), desc: pkg.desc || "", installedLocally: true })
       }
     } else if (cat === "tap") {
       for (const tap of inv.taps) {
-        if (k === "synced" && !syncedSets.tap.has(tap)) continue
+        if (k === "synced" && !isSynced("tap", tap)) continue
         rows.push({ kind: "tap", name: tap, version: "", latest: "", outdated: false, desc: "", installedLocally: true })
       }
     }
@@ -1205,8 +1235,22 @@
       )
     }
 
+    const catMissingCount = (diff?.[catKey]?.missing || []).length
+    const catOutdatedCount = cat === "formula"
+      ? (opts.settings.leavesOnly ? inv.formulae.filter((f) => (f.isLeaf || f.installedOnRequest) && f.outdated).length : inv.formulae.filter((f) => f.outdated).length)
+      : cat === "cask"
+        ? inv.casks.filter((c) => c.outdated).length
+        : cat === "npm"
+          ? (inv.npm?.packages || []).filter((p) => p.outdated).length
+          : 0
+
     $("kindFilter").querySelectorAll("button").forEach((b) => {
-      if (b.dataset.kind === "outdated") b.hidden = cat === "tap"
+      if (b.dataset.kind === "outdated") {
+        b.hidden = cat === "tap"
+        b.textContent = catOutdatedCount > 0 ? `${t.outdated} (${catOutdatedCount})` : t.outdated
+      } else if (b.dataset.kind === "missing") {
+        b.textContent = catMissingCount > 0 ? `${t.filterMissing} (${catMissingCount})` : t.filterMissing
+      }
       b.setAttribute("aria-selected", String(b.dataset.kind === k))
     })
 
@@ -1273,6 +1317,7 @@
         instBtn.type = "button"
         instBtn.className = "btn small primary"
         instBtn.textContent = t.install
+        instBtn.disabled = !canInstallCat
         instBtn.onclick = () => runJob("/api/install", { packages: [r.name], kind: r.kind })
 
         const igBtn = document.createElement("button")
@@ -1289,6 +1334,14 @@
 
         acts.append(instBtn, igBtn, rmBtn)
       } else if (isIgnored) {
+        if (r.installedLocally && r.outdated) {
+          const up = document.createElement("button")
+          up.type = "button"
+          up.className = "btn small primary"
+          up.textContent = t.upgrade
+          up.onclick = () => runJob("/api/upgrade", { packages: [r.name], kind: r.kind })
+          acts.append(up)
+        }
         const restoreBtn = document.createElement("button")
         restoreBtn.type = "button"
         restoreBtn.className = "btn small"
@@ -1528,6 +1581,7 @@
       btn.onclick = async () => {
         const text = w.body ? `${w.title}\n${w.body}` : w.title
         if (await copyText(text)) showToast(L().copiedToast)
+        else showError(L().copyFailedToast)
       }
       head.append(h3, btn)
       card.append(head)
@@ -1643,7 +1697,7 @@
     const opts = state.options
     const diff = state.diff
     if (!opts?.settings?.autoPushNew || !diff || (!state.inventory?.env?.installed && !state.inventory?.npm?.installed)) return
-    if (state.autoPushing || state.eventSource) return
+    if (state.autoPushing || state.eventSource || state.serverBusy) return
     const extraCount = diff.summary?.extraCount || 0
     const removedCount = diff.summary?.removedCount || 0
     if (extraCount === 0 && removedCount === 0) return
@@ -1656,9 +1710,10 @@
     state.lastAutoPushKey = extraKey
     state.autoPushing = true
     try {
+      const freshSaved = await readOptions()
       const { manifest } = await api("./api/manifest/build", {
         method: "POST",
-        body: { options: opts, mode: "sync" },
+        body: { options: freshSaved, mode: "sync" },
       })
       const saved = await writeSyncedOptions({ manifest })
       const data = await api("./api/diff", {
@@ -1666,8 +1721,10 @@
         body: { options: saved, refresh: false },
       })
       state.inventory = data.inventory
+      state.localLists = data.localLists || null
       state.diff = data.diff
       state.options = data.options
+      state.serverBusy = Boolean(data.busy)
       renderAll()
       showToast(L().autoAddedToast(extraCount, removedCount))
     } catch {
@@ -1706,8 +1763,10 @@
         state.uiVersion = data.uiVersion
       }
       state.inventory = data.inventory
+      state.localLists = data.localLists || null
       state.diff = data.diff
       state.options = data.options
+      state.serverBusy = Boolean(data.busy)
       renderAll()
       if (autoPush) await maybeAutoPushNew()
     } catch (err) {
@@ -1730,8 +1789,15 @@
 
   async function mutateManifest(kind, name, add) {
     const key = keyForKind(kind)
-    const nextManifest = structuredClone(state.options.manifest)
-    const nextIgnore = structuredClone(state.options.ignore)
+    const freshRaw = await readOptions()
+    const baseManifest = freshRaw?.manifest && typeof freshRaw.manifest === "object"
+      ? freshRaw.manifest
+      : state.options.manifest
+    const baseIgnore = freshRaw?.ignore && typeof freshRaw.ignore === "object"
+      ? freshRaw.ignore
+      : state.options.ignore
+    const nextManifest = structuredClone(baseManifest)
+    const nextIgnore = structuredClone(baseIgnore)
     const now = new Date().toISOString()
     if (!nextManifest.deleted || typeof nextManifest.deleted !== "object") {
       nextManifest.deleted = { taps: {}, formulae: {}, casks: {}, npm: {} }
@@ -1739,6 +1805,7 @@
     if (!nextManifest.deleted[key] || typeof nextManifest.deleted[key] !== "object") {
       nextManifest.deleted[key] = {}
     }
+    const matched = (nextManifest[key] || []).find((x) => matchesPkg(kind, x, name)) || name
     const existingList = (nextManifest[key] || []).filter((x) => !matchesPkg(kind, x, name))
     if (add) {
       existingList.push(name)
@@ -1748,32 +1815,46 @@
       // If user explicitly adds to manifest, remove from ignore list
       nextIgnore[key] = (nextIgnore[key] || []).filter((x) => !matchesPkg(kind, x, name))
     } else {
-      const localInstalled = kind === "tap"
-        ? (state.inventory?.taps || []).some((x) => matchesPkg(kind, x, name))
-        : kind === "cask"
-          ? (state.inventory?.casks || []).some((c) => matchesPkg(kind, c.name, name))
-          : kind === "npm"
-            ? (state.inventory?.npm?.packages || []).some((p) => matchesPkg(kind, p.name, name))
-            : (state.inventory?.formulae || []).some((f) => matchesPkg(kind, f.name, name))
+      // Only treat as locally candidate-for-autoPush if it is in the active sync list
+      // (so dependency-only formulae when leavesOnly is true are tombstoned, not ignored).
+      const syncCandidates = state.localLists?.[key]
+      const localSyncCandidate = Array.isArray(syncCandidates)
+        ? syncCandidates.some((x) => matchesPkg(kind, x, name))
+        : (kind === "tap"
+          ? (state.inventory?.taps || []).some((x) => matchesPkg(kind, x, name))
+          : kind === "cask"
+            ? (state.inventory?.casks || []).some((c) => matchesPkg(kind, c.name, name))
+            : kind === "npm"
+              ? (state.inventory?.npm?.packages || []).some((p) => matchesPkg(kind, p.name, name))
+              : (state.inventory?.formulae || []).some((f) => (
+                (!state.options?.settings?.leavesOnly || f.isLeaf || f.installedOnRequest) && matchesPkg(kind, f.name, name)
+              )))
       // When autoPushNew is enabled and the package is installed locally, ignore it (keep local-only)
       // so auto-add does not immediately re-add it on the next refresh.
-      if (state.options?.settings?.autoPushNew && localInstalled) {
+      if (state.options?.settings?.autoPushNew && localSyncCandidate) {
         const ig = (nextIgnore[key] || []).filter((x) => !matchesPkg(kind, x, name))
         ig.push(name)
         nextIgnore[key] = ig.sort((a, b) => a.localeCompare(b))
       } else {
-        nextManifest.deleted[key][name] = now
+        for (const k of Object.keys(nextManifest.deleted[key])) {
+          if (matchesPkg(kind, k, name)) delete nextManifest.deleted[key][k]
+        }
+        nextManifest.deleted[key][matched] = now
       }
     }
     nextManifest[key] = existingList.sort((a, b) => a.localeCompare(b))
     nextManifest.updatedAt = now
-    nextManifest.updatedBy = state.inventory?.env?.hostname || nextManifest.updatedBy
+    nextManifest.updatedBy = state.inventory?.env?.hostname || nextManifest.updatedBy || ""
     await saveSyncedOptions({ manifest: nextManifest, ignore: nextIgnore })
   }
 
   async function toggleIgnore(kind, name, add) {
     const key = keyForKind(kind)
-    const nextIgnore = structuredClone(state.options.ignore)
+    const freshRaw = await readOptions()
+    const baseIgnore = freshRaw?.ignore && typeof freshRaw.ignore === "object"
+      ? freshRaw.ignore
+      : state.options.ignore
+    const nextIgnore = structuredClone(baseIgnore)
     const filtered = (nextIgnore[key] || []).filter((x) => !matchesPkg(kind, x, name))
     if (add) filtered.push(name)
     nextIgnore[key] = filtered.sort((a, b) => a.localeCompare(b))
@@ -1855,7 +1936,7 @@
         await writeSyncedOptions({ manifest: nextManifest })
       }
       : null
-    await runJob("./api/uninstall", { packages: [name], kind }, onDone, { autoPush: !keepInManifest })
+    await runJob("./api/uninstall", { packages: [name], kind, keepInManifest }, onDone, { autoPush: !keepInManifest })
   }
 
   // --- Job runner + SSE streaming ---
@@ -2009,6 +2090,9 @@
       await loadAll({ refresh: true })
       if (state.tab === "services") await loadServices({ manual: true })
       if (state.tab === "config") await loadConfig({ manual: true })
+      if (state.tab === "schedule") {
+        await api("./api/schedule").then((s) => { state.scheduleStatus = s; renderScheduleTab() }).catch(() => {})
+      }
     } finally {
       btn.disabled = false
       btn.textContent = L().refresh
@@ -2019,10 +2103,12 @@
   $("btnRefreshConfig").onclick = () => loadConfig({ manual: true })
   $("btnCopyConfig").onclick = async () => {
     if (state.config?.raw && await copyText(state.config.raw)) showToast(L().copiedToast)
+    else showError(L().copyFailedToast)
   }
   $("btnRunDoctor").onclick = () => runDoctor()
   $("btnCopyDoctor").onclick = async () => {
     if (state.doctor?.raw && await copyText(state.doctor.raw)) showToast(L().copiedToast)
+    else showError(L().copyFailedToast)
   }
   $("btnRestartAllServices").onclick = () => runJob("./api/services/action", { all: true, action: "restart" }, () => loadServices())
   $("btnStopAllServices").onclick = () => runJob("./api/services/action", { all: true, action: "stop" }, () => loadServices())
@@ -2032,35 +2118,43 @@
   $("btnPullMissing").onclick = () => {
     const diff = state.diff
     if (!diff) return
+    const hasBrew = Boolean(state.inventory?.env?.installed)
+    const hasNpm = Boolean(state.inventory?.npm?.installed)
     let taps = [], formulae = [], casks = [], npm = []
     if (state.selectedMissing.size > 0) {
       for (const key of state.selectedMissing) {
         const idx = key.indexOf(":")
         const kind = key.slice(0, idx)
         const name = key.slice(idx + 1)
-        if (kind === "tap") taps.push(name)
-        else if (kind === "cask") casks.push(name)
-        else if (kind === "npm") npm.push(name)
-        else formulae.push(name)
+        if (kind === "tap" && hasBrew) taps.push(name)
+        else if (kind === "cask" && hasBrew) casks.push(name)
+        else if (kind === "npm" && hasNpm) npm.push(name)
+        else if (kind === "formula" && hasBrew) formulae.push(name)
       }
     } else {
-      taps = diff.taps.missing
-      formulae = diff.formulae.missing
-      casks = diff.casks.missing
-      npm = diff.npm?.missing || []
+      taps = hasBrew ? diff.taps.missing : []
+      formulae = hasBrew ? diff.formulae.missing : []
+      casks = hasBrew ? diff.casks.missing : []
+      npm = hasNpm ? (diff.npm?.missing || []) : []
     }
+    if (taps.length + formulae.length + casks.length + npm.length === 0) return
     runJob("./api/sync/apply", { taps, formulae, casks, npm })
   }
 
   $("btnPushMerge").onclick = async () => {
+    const btn = $("btnPushMerge")
+    btn.disabled = true
     try {
+      const freshOpts = await readOptions()
       const { manifest } = await api("./api/manifest/build", {
         method: "POST",
-        body: { options: state.options, mode: "merge" },
+        body: { options: freshOpts, mode: "merge" },
       })
       await saveSyncedOptions({ manifest })
     } catch (err) {
       showError(String(err?.message || err))
+    } finally {
+      btn.disabled = false
     }
   }
 
@@ -2071,14 +2165,19 @@
       okText: L().pushReplace,
     })
     if (!confirmed) return
+    const btn = $("btnPushReplace")
+    btn.disabled = true
     try {
+      const freshOpts = await readOptions()
       const { manifest } = await api("./api/manifest/build", {
         method: "POST",
-        body: { options: state.options, mode: "replace" },
+        body: { options: freshOpts, mode: "replace" },
       })
       await saveSyncedOptions({ manifest })
     } catch (err) {
       showError(String(err?.message || err))
+    } finally {
+      btn.disabled = false
     }
   }
 
@@ -2101,7 +2200,8 @@
       showToast(L().savedLocalToast)
       await loadAll({ refresh: false })
       if ((!wasAutoInstall && settings.autoInstallMissing) || (!wasAutoUninstall && settings.autoUninstallRemoved)) {
-        const res = await api("./api/autosync/check", { method: "POST", body: { options: state.options } }).catch(() => null)
+        const freshOpts = await readOptions()
+        const res = await api("./api/autosync/check", { method: "POST", body: { options: freshOpts, manual: true } }).catch(() => null)
         if (res?.triggered && res.job) watchJob(res.job)
       }
     } catch (err) {
@@ -2187,8 +2287,17 @@
       const active = (jobs || []).find((j) => j.status === "running" || j.status === "queued")
       if (active) watchJob(active)
     } catch {}
-    // Subscribe to server-pushed fs.watch events (Cellar / Caskroom / Taps / npm -g)
-    // for instant detection of terminal installs/uninstalls with zero periodic polling.
+    // Subscribe to server-pushed fs.watch & background job events
+    // for instant detection of terminal changes, scheduled/auto-sync jobs, and multi-Mac sync restarts.
+    let hasConnectedEvents = false
+    async function attachActiveJobIfAny() {
+      if (state.eventSource) return
+      try {
+        const { jobs } = await api("./api/jobs")
+        const active = (jobs || []).find((j) => j.status === "running" || j.status === "queued")
+        if (active) watchJob(active)
+      } catch {}
+    }
     function connectEvents() {
       let es
       try {
@@ -2197,12 +2306,38 @@
         return
       }
       es.addEventListener("ready", (ev) => {
+        const isReconnect = hasConnectedEvents
+        hasConnectedEvents = true
         try {
           const info = JSON.parse(ev.data)
           if (info?.uiVersion && state.uiVersion && info.uiVersion !== state.uiVersion) {
             reloadForNewUi(info.uiVersion)
+            return
           }
         } catch {}
+        // On SSE reconnect (e.g. Magpie restarted the plugin host after receiving synced options from another Mac),
+        // reload manifest/diff and attach to any startup auto-sync job.
+        if (isReconnect && !state.eventSource && !state.autoPushing) {
+          state.lastAutoPushKey = ""
+          loadAll({ refresh: false, autoPush: true }).then(() => attachActiveJobIfAny())
+        }
+      })
+      es.addEventListener("job-active", (ev) => {
+        try {
+          const job = JSON.parse(ev.data)
+          if (job?.id && (!state.eventSource || state.activeJobId !== job.id)) {
+            watchJob(job)
+          }
+        } catch {}
+      })
+      es.addEventListener("job-done", () => {
+        if (!state.eventSource && !state.autoPushing) {
+          loadAll({ refresh: true, autoPush: true })
+          if (state.tab === "schedule") {
+            api("./api/schedule").then((s) => { state.scheduleStatus = s; renderScheduleTab() }).catch(() => {})
+          }
+          if (state.tab === "services") loadServices()
+        }
       })
       es.addEventListener("inventory-changed", () => {
         if (!state.eventSource && !state.autoPushing) {
@@ -2216,5 +2351,21 @@
       }
     }
     connectEvents()
+
+    // When returning to the page (e.g. after changing options in Settings panel or syncing from another Mac),
+    // refresh if synced manifest/ignore changed.
+    document.addEventListener("visibilitychange", async () => {
+      if (document.hidden || state.eventSource || state.autoPushing) return
+      try {
+        const fresh = await readOptions()
+        const prevUpdated = state.options?.manifest?.updatedAt || ""
+        const nextUpdated = fresh?.manifest?.updatedAt || ""
+        const prevIgnore = JSON.stringify(state.options?.ignore || {})
+        const nextIgnore = JSON.stringify(fresh?.ignore || {})
+        if (nextUpdated !== prevUpdated || nextIgnore !== prevIgnore) {
+          await loadAll({ refresh: false, autoPush: true })
+        }
+      } catch {}
+    })
   })()
 })()

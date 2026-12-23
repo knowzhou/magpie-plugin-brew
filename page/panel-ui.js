@@ -13,6 +13,7 @@
     options: null,
     inventory: null,
     diff: null,
+    serverBusy: false,
     activeJobId: null,
     es: null,
     toastTimer: null,
@@ -100,6 +101,7 @@
     en: {
       title: "Brew Sync",
       refresh: "Refresh",
+      refreshing: "Refreshing…",
       pull: (n) => `Install Missing (${n})`,
       push: "Merge → Manifest",
       upgrade: (n) => `Upgrade (${n})`,
@@ -119,12 +121,17 @@
       noBrew: "Homebrew not found on this machine.",
       autoInstall: "Auto-install missing",
       autoPush: "Auto-add new",
-      autoAdded: (n) => `Auto-added ${n} new package(s) to manifest.`,
+      autoAdded: (a, r = 0) => r > 0 && a > 0
+        ? `Auto-synced local changes (+${a} / -${r}).`
+        : r > 0
+          ? `Auto-removed ${r} uninstalled package(s) from manifest.`
+          : `Auto-added ${a} new package(s) to manifest.`,
       hint: "Open Brew Sync in the sidebar for full package management, services & schedule.",
     },
     zh: {
       title: "Brew 同步",
       refresh: "刷新",
+      refreshing: "刷新中…",
       pull: (n) => `安装缺失 (${n})`,
       push: "合并 → 清单",
       upgrade: (n) => `更新 (${n})`,
@@ -144,12 +151,17 @@
       noBrew: "当前电脑未检测到 Homebrew。",
       autoInstall: "自动安装缺失包",
       autoPush: "新装自动入清单",
-      autoAdded: (n) => `已自动将 ${n} 个新安装包加入同步清单。`,
+      autoAdded: (a, r = 0) => r > 0 && a > 0
+        ? `已自动同步本机变更（+${a} / -${r}）。`
+        : r > 0
+          ? `已自动将本机卸载的 ${r} 个包移出同步清单。`
+          : `已自动将 ${a} 个新安装包加入同步清单。`,
       hint: "完整包管理、后台服务与定时任务请打开左侧边栏「Brew 同步」页面。",
     },
     "zh-TW": {
       title: "Brew 同步",
       refresh: "重新整理",
+      refreshing: "重新整理中…",
       pull: (n) => `安裝缺少 (${n})`,
       push: "合併 → 清單",
       upgrade: (n) => `更新 (${n})`,
@@ -169,12 +181,17 @@
       noBrew: "目前電腦未偵測到 Homebrew。",
       autoInstall: "自動安裝缺少套件",
       autoPush: "新裝自動入清單",
-      autoAdded: (n) => `已自動將 ${n} 個新安裝套件加入同步清單。`,
+      autoAdded: (a, r = 0) => r > 0 && a > 0
+        ? `已自動同步本機變更（+${a} / -${r}）。`
+        : r > 0
+          ? `已自動將本機解除安裝的 ${r} 個套件移出同步清單。`
+          : `已自動將 ${a} 個新安裝套件加入同步清單。`,
       hint: "完整套件管理、背景服務與排程任務請開啟左側邊欄「Brew 同步」頁面。",
     },
     ja: {
       title: "Brew 同期",
       refresh: "更新",
+      refreshing: "更新中…",
       pull: (n) => `未導入を導入 (${n})`,
       push: "マージ → マニフェスト",
       upgrade: (n) => `更新 (${n})`,
@@ -194,7 +211,11 @@
       noBrew: "この Mac に Homebrew が見つかりません。",
       autoInstall: "未導入を自動導入",
       autoPush: "新規導入を自動追加",
-      autoAdded: (n) => `新規導入 ${n} 件を自動でマニフェストに追加しました。`,
+      autoAdded: (a, r = 0) => r > 0 && a > 0
+        ? `ローカル変更を自動同期しました（+${a} / -${r}）。`
+        : r > 0
+          ? `ローカル削除 ${r} 件を自動でマニフェストから削除しました。`
+          : `新規導入 ${a} 件を自動でマニフェストに追加しました。`,
       hint: "詳細な管理・サービス・スケジュールはサイドバーの「Brew 同期」ページを開いてください。",
     },
   }
@@ -252,8 +273,11 @@
     badge.textContent = s.inSync ? t.inSync : t.needsSync(s.missingCount, s.extraCount, removedTotal)
 
     const pullBtn = $("pPull")
-    pullBtn.hidden = (!env.installed && !inv.npm?.installed) || s.missingCount === 0
-    if (!pullBtn.hidden) pullBtn.textContent = t.pull(s.missingCount)
+    const runnableMissing =
+      (env.installed ? (diff.taps.missing.length + diff.formulae.missing.length + diff.casks.missing.length) : 0)
+      + (inv.npm?.installed ? (diff.npm?.missing?.length || 0) : 0)
+    pullBtn.hidden = runnableMissing === 0
+    if (!pullBtn.hidden) pullBtn.textContent = t.pull(runnableMissing)
 
     const pushBtn = $("pPush")
     const manifestEmpty = (state.options?.manifest?.taps?.length || 0)
@@ -285,11 +309,29 @@
     postSize()
   }
 
+  const STORAGE_KEY = "magpie-plugin-brew.options"
+
+  async function readOptions() {
+    if (bridgeConnected) {
+      try {
+        return (await callParent("options.get")) || {}
+      } catch {}
+    }
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}")
+    } catch {
+      return {}
+    }
+  }
+
   async function writeSyncedManifest(manifest) {
-    if (!bridgeConnected) return { ...state.options, manifest }
-    const raw = (await callParent("options.get").catch(() => ({}))) || {}
-    const next = { ...raw, manifest }
-    await callParent("options.set", { options: next })
+    const raw = await readOptions()
+    const next = { ...(raw && typeof raw === "object" ? raw : {}), manifest }
+    if (bridgeConnected) {
+      await callParent("options.set", { options: next })
+      return next
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
     return next
   }
 
@@ -297,7 +339,7 @@
     const opts = state.options
     const diff = state.diff
     if (!opts?.settings?.autoPushNew || !diff || (!state.inventory?.env?.installed && !state.inventory?.npm?.installed)) return
-    if (state.autoPushing || state.es) return
+    if (state.autoPushing || state.es || state.serverBusy) return
     const extraCount = diff.summary?.extraCount || 0
     const removedCount = diff.summary?.removedCount || 0
     if (extraCount === 0 && removedCount === 0) return
@@ -310,33 +352,44 @@
     state.lastAutoPushKey = extraKey
     state.autoPushing = true
     try {
+      const freshOpts = await readOptions()
       const { manifest } = await api("./api/manifest/build", {
         method: "POST",
-        body: { options: opts, mode: "sync" },
+        body: { options: freshOpts, mode: "sync" },
       })
       const next = await writeSyncedManifest(manifest)
       const data = await api("./api/diff", { method: "POST", body: { options: next, refresh: false } })
       state.inventory = data.inventory
       state.diff = data.diff
       state.options = data.options
+      state.serverBusy = Boolean(data.busy)
       render()
-      showToast(L().autoAdded(extraCount + removedCount))
+      showToast(L().autoAdded(extraCount, removedCount))
     } catch {
     } finally {
       state.autoPushing = false
     }
   }
 
+  function reloadForNewUi(ver) {
+    try {
+      const nextUrl = new URL(window.location.href)
+      nextUrl.searchParams.set("v", ver)
+      nextUrl.searchParams.set("_r", String(Date.now()))
+      window.location.replace(nextUrl.toString())
+    } catch {
+      window.location.reload()
+    }
+  }
+
   async function load(refresh = false) {
     showErr("")
     try {
-      const opts = bridgeConnected ? ((await callParent("options.get").catch(() => ({}))) || {}) : {}
+      const opts = await readOptions()
       const data = await api("./api/diff", { method: "POST", body: { options: opts, refresh } })
       if (data.uiVersion) {
         if (state.uiVersion && state.uiVersion !== data.uiVersion) {
-          const nextUrl = new URL(window.location.href)
-          nextUrl.searchParams.set("v", data.uiVersion)
-          window.location.replace(nextUrl.toString())
+          reloadForNewUi(data.uiVersion)
           return
         }
         state.uiVersion = data.uiVersion
@@ -344,6 +397,7 @@
       state.inventory = data.inventory
       state.diff = data.diff
       state.options = data.options
+      state.serverBusy = Boolean(data.busy)
       render()
       await maybeAutoPushNew()
     } catch (err) {
@@ -383,6 +437,19 @@
     })
     es.addEventListener("status", (ev) => updateHead(JSON.parse(ev.data)))
     es.addEventListener("log", (ev) => addLine(JSON.parse(ev.data)))
+    const finishPanelJob = async (doneJob) => {
+      await load(true)
+      if (doneJob?.status === "succeeded") {
+        clearTimeout(state.jobCloseTimer)
+        state.jobCloseTimer = setTimeout(() => {
+          state.jobCloseTimer = null
+          if (!state.es) {
+            $("pJob").hidden = true
+            postSize()
+          }
+        }, 1200)
+      }
+    }
     let finished = false
     es.addEventListener("done", (ev) => {
       if (finished) return
@@ -391,36 +458,61 @@
       updateHead(doneJob)
       es.close()
       state.es = null
-      load(true).then(() => {
-        if (doneJob?.status === "succeeded") {
-          clearTimeout(state.jobCloseTimer)
-          state.jobCloseTimer = setTimeout(() => {
-            state.jobCloseTimer = null
-            if (!state.es) {
-              $("pJob").hidden = true
-              postSize()
-            }
-          }, 1200)
-        }
-      })
+      finishPanelJob(doneJob)
     })
     es.onerror = async () => {
       es.close()
       state.es = null
       if (finished) return
+      try {
+        for (let i = 0; i < 60; i++) {
+          await new Promise((r) => setTimeout(r, 1000))
+          const cur = await api(`./api/jobs/${job.id}`, { retries: 2 })
+          updateHead(cur)
+          $("pJobLog").textContent = ""
+          for (const e of cur.logs || []) addLine(e)
+          if (cur.status === "succeeded" || cur.status === "failed" || cur.status === "cancelled") {
+            finished = true
+            await finishPanelJob(cur)
+            return
+          }
+        }
+      } catch {}
       finished = true
-      await load(true)
+      await finishPanelJob(null)
     }
   }
 
-  $("pRefresh").onclick = () => load(true)
+  $("pRefresh").onclick = async () => {
+    const btn = $("pRefresh")
+    btn.disabled = true
+    btn.textContent = L().refreshing
+    try {
+      const health = await api(`./api/health?t=${Date.now()}`, { retries: 1 }).catch(() => null)
+      if (health?.uiVersion && state.uiVersion && health.uiVersion !== state.uiVersion) {
+        reloadForNewUi(health.uiVersion)
+        return
+      }
+      await load(true)
+    } finally {
+      btn.disabled = false
+      btn.textContent = L().refresh
+    }
+  }
   $("pPull").onclick = async () => {
     const d = state.diff
     if (!d) return
+    const hasBrew = Boolean(state.inventory?.env?.installed)
+    const hasNpm = Boolean(state.inventory?.npm?.installed)
     try {
       const { job } = await api("./api/sync/apply", {
         method: "POST",
-        body: { taps: d.taps.missing, formulae: d.formulae.missing, casks: d.casks.missing, npm: d.npm?.missing || [] },
+        body: {
+          taps: hasBrew ? d.taps.missing : [],
+          formulae: hasBrew ? d.formulae.missing : [],
+          casks: hasBrew ? d.casks.missing : [],
+          npm: hasNpm ? (d.npm?.missing || []) : [],
+        },
       })
       watchJob(job)
     } catch (err) {
@@ -428,16 +520,21 @@
     }
   }
   $("pPush").onclick = async () => {
+    const btn = $("pPush")
+    btn.disabled = true
     try {
+      const freshOpts = await readOptions()
       const { manifest } = await api("./api/manifest/build", {
         method: "POST",
-        body: { options: state.options, mode: "sync" },
+        body: { options: freshOpts, mode: "sync" },
       })
       await writeSyncedManifest(manifest)
       showToast(L().saved)
       await load(false)
     } catch (err) {
       showErr(String(err?.message || err))
+    } finally {
+      btn.disabled = false
     }
   }
   $("pUpgrade").onclick = async () => {
@@ -458,7 +555,8 @@
     showToast(L().savedLocal)
     await load(false)
     if (settings.autoInstallMissing) {
-      const res = await api("./api/autosync/check", { method: "POST", body: { options: state.options } }).catch(() => null)
+      const freshOpts = await readOptions()
+      const res = await api("./api/autosync/check", { method: "POST", body: { options: freshOpts, manual: true } }).catch(() => null)
       if (res?.triggered && res.job) watchJob(res.job)
     }
   })
@@ -489,6 +587,15 @@
       const active = (jobs || []).find((j) => j.status === "running" || j.status === "queued")
       if (active) watchJob(active)
     } catch {}
+    let hasConnectedEvents = false
+    async function attachActiveJobIfAny() {
+      if (state.es) return
+      try {
+        const { jobs } = await api("./api/jobs")
+        const active = (jobs || []).find((j) => j.status === "running" || j.status === "queued")
+        if (active) watchJob(active)
+      } catch {}
+    }
     function connectEvents() {
       let es
       try {
@@ -497,15 +604,30 @@
         return
       }
       es.addEventListener("ready", (ev) => {
+        const isReconnect = hasConnectedEvents
+        hasConnectedEvents = true
         try {
           const info = JSON.parse(ev.data)
           if (info?.uiVersion && state.uiVersion && info.uiVersion !== state.uiVersion) {
-            const nextUrl = new URL(window.location.href)
-            nextUrl.searchParams.set("v", info.uiVersion)
-            nextUrl.searchParams.set("_r", String(Date.now()))
-            window.location.replace(nextUrl.toString())
+            reloadForNewUi(info.uiVersion)
+            return
           }
         } catch {}
+        if (isReconnect && !state.es && !state.autoPushing) {
+          state.lastAutoPushKey = ""
+          load(false).then(() => attachActiveJobIfAny())
+        }
+      })
+      es.addEventListener("job-active", (ev) => {
+        try {
+          const job = JSON.parse(ev.data)
+          if (job?.id && (!state.es || state.activeJobId !== job.id)) {
+            watchJob(job)
+          }
+        } catch {}
+      })
+      es.addEventListener("job-done", () => {
+        if (!state.es && !state.autoPushing) load(true)
       })
       es.addEventListener("inventory-changed", () => {
         if (!state.es && !state.autoPushing) {
@@ -519,5 +641,19 @@
       }
     }
     connectEvents()
+
+    document.addEventListener("visibilitychange", async () => {
+      if (document.hidden || state.es || state.autoPushing) return
+      try {
+        const fresh = await readOptions()
+        const prevUpdated = state.options?.manifest?.updatedAt || ""
+        const nextUpdated = fresh?.manifest?.updatedAt || ""
+        const prevIgnore = JSON.stringify(state.options?.ignore || {})
+        const nextIgnore = JSON.stringify(fresh?.ignore || {})
+        if (nextUpdated !== prevUpdated || nextIgnore !== prevIgnore) {
+          await load(false)
+        }
+      } catch {}
+    })
   })()
 })()

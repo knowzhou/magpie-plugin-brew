@@ -44,6 +44,42 @@ test("package.json matches Magpie page + service plugin contract", async () => {
     assert.match(src, /\bja:\s*\{/)
     assert.doesNotMatch(src, /window\.(confirm|alert|prompt)\s*\(/, `${uiFile} must not call window.confirm/alert/prompt (blocked by sandbox="allow-scripts")`)
   }
+
+  // Verify every $("id") and data-t="..." across main UI and compact panel resolves cleanly and all 4 locales match
+  const extractI18n = (js) => {
+    const start = js.indexOf("const I18N = {")
+    const openIdx = js.indexOf("{", start)
+    let depth = 0
+    let i = openIdx
+    for (; i < js.length; i++) {
+      if (js[i] === "{") depth++
+      else if (js[i] === "}") {
+        depth--
+        if (depth === 0) break
+      }
+    }
+    return Function(`return ${js.slice(openIdx, i + 1)}`)()
+  }
+
+  for (const [htmlRel, jsRel] of [["page/ui.html", "page/ui.js"], ["page/panel-ui.html", "page/panel-ui.js"]]) {
+    const h = await readFile(path.join(ROOT, htmlRel), "utf8")
+    const j = await readFile(path.join(ROOT, jsRel), "utf8")
+    const ids = new Set([...h.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]))
+    for (const m of j.matchAll(/\$\("([^"$]+)"\)/g)) {
+      assert.ok(ids.has(m[1]), `${jsRel} references missing DOM id #${m[1]} in ${htmlRel}`)
+    }
+    const i18n = extractI18n(j)
+    const baseKeys = Object.keys(i18n.en).sort()
+    for (const loc of ["en", "zh", "zh-TW", "ja"]) {
+      assert.deepEqual(Object.keys(i18n[loc]).sort(), baseKeys, `${jsRel} locale ${loc} keys must match en`)
+      for (const k of baseKeys) {
+        assert.equal(typeof i18n[loc][k], typeof i18n.en[k], `${jsRel} locale ${loc}.${k} type mismatch`)
+      }
+    }
+    for (const m of h.matchAll(/\bdata-t="([^"]+)"/g)) {
+      assert.ok(m[1] in i18n.en, `${htmlRel} references missing data-t="${m[1]}" in ${jsRel}`)
+    }
+  }
 })
 
 test("index.mjs exports exactly one plugin factory and registers valid MCP tools", async (t) => {

@@ -37,10 +37,17 @@ let stopActiveServer = null
 let activeScheduler = null
 let activeWatcher = null
 let autoSyncTimer = null
+let activeShutdownHandler = null
 
 const AUTO_SYNC_DELAY_MS = 5_000
 
 function startPageService(opts) {
+  if (activeShutdownHandler) {
+    process.removeListener("SIGTERM", activeShutdownHandler)
+    process.removeListener("SIGINT", activeShutdownHandler)
+    process.removeListener("beforeExit", activeShutdownHandler)
+    activeShutdownHandler = null
+  }
   if (autoSyncTimer) {
     clearTimeout(autoSyncTimer)
     autoSyncTimer = null
@@ -62,7 +69,7 @@ function startPageService(opts) {
     ? opts.port
     : (Number.isInteger(envPort) && envPort > 0 ? envPort : DEFAULT_PORT)
 
-  const { server, scheduler, invalidateCache, syncLastSeen, runAutoInstallCheck, broadcastEvent } = createBrewServer({
+  const { server, jobManager, scheduler, invalidateCache, syncLastSeen, runAutoInstallCheck, broadcastEvent } = createBrewServer({
     getInitialOptions: () => opts,
   })
   stopActiveServer = startListeningInBackground(server, port)
@@ -74,6 +81,7 @@ function startPageService(opts) {
     activeWatcher = new PackageWatcher({
       onChange: (info) => {
         invalidateCache()
+        if (jobManager.isBusy()) return
         broadcastEvent("inventory-changed", info)
         syncLastSeen().catch(() => {})
       },
@@ -108,10 +116,11 @@ function startPageService(opts) {
       stopActiveServer = null
     }
   }
+  activeShutdownHandler = shutdown
   process.once("SIGTERM", shutdown)
   process.once("SIGINT", shutdown)
   process.once("beforeExit", shutdown)
-  return { scheduler, invalidateCache, syncLastSeen }
+  return { scheduler, invalidateCache, syncLastSeen, broadcastEvent }
 }
 
 export const BrewSync = async (_input, rawOptions) => {
@@ -122,7 +131,7 @@ export const BrewSync = async (_input, rawOptions) => {
   const baseOpts = normalizeOptions(rawOptions)
   const localPrefs = await loadLocalPrefs().catch(() => null)
   const opts = mergeLocalPrefs(baseOpts, localPrefs)
-  const { scheduler, invalidateCache, syncLastSeen } = startPageService(opts)
+  const { scheduler, invalidateCache, syncLastSeen, broadcastEvent } = startPageService(opts)
 
   async function currentOptions() {
     const freshPrefs = await loadLocalPrefs().catch(() => null)
@@ -307,11 +316,15 @@ export const BrewSync = async (_input, rawOptions) => {
           required: ["packages"],
         },
         async execute(args = {}) {
+          const notifyMcpChange = () => {
+            invalidateCache()
+            broadcastEvent("inventory-changed", { at: new Date().toISOString(), sources: ["mcp"] })
+          }
           if (args.kind === "npm") {
             const names = assertValidNpmNames(args.packages)
             const r = await runNpm(["install", "-g", ...names], { timeout: 300_000 })
-            invalidateCache()
-            syncLastSeen().catch(() => {})
+            await syncLastSeen().catch(() => {})
+            notifyMcpChange()
             return { ok: true, kind: "npm", installed: names, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
           }
           const kind = args.kind === "cask" ? "cask" : args.kind === "tap" ? "tap" : "formula"
@@ -322,14 +335,14 @@ export const BrewSync = async (_input, rawOptions) => {
               const r = await runBrew(["tap", t], { timeout: 180_000 })
               outputs.push({ tap: t, stdout: r.stdout.trim(), stderr: r.stderr.trim() })
             }
-            invalidateCache()
-            syncLastSeen().catch(() => {})
+            await syncLastSeen().catch(() => {})
+            notifyMcpChange()
             return { ok: true, kind, installed: names, outputs }
           }
           const flag = kind === "cask" ? "--cask" : "--formula"
           const r = await runBrew(["install", flag, ...names], { timeout: 540_000 })
-          invalidateCache()
-          syncLastSeen().catch(() => {})
+          await syncLastSeen().catch(() => {})
+          notifyMcpChange()
           return { ok: true, kind, installed: names, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
         },
       },
@@ -353,10 +366,14 @@ export const BrewSync = async (_input, rawOptions) => {
           required: ["packages"],
         },
         async execute(args = {}) {
+          const notifyMcpChange = () => {
+            invalidateCache()
+            broadcastEvent("inventory-changed", { at: new Date().toISOString(), sources: ["mcp"] })
+          }
           if (args.kind === "npm") {
             const names = assertValidNpmNames(args.packages)
             const r = await runNpm(["uninstall", "-g", ...names], { timeout: 180_000 })
-            invalidateCache()
+            notifyMcpChange()
             return { ok: true, kind: "npm", removed: names, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
           }
           const kind = args.kind === "cask" ? "cask" : args.kind === "tap" ? "tap" : "formula"
@@ -367,12 +384,12 @@ export const BrewSync = async (_input, rawOptions) => {
               const r = await runBrew(["untap", t], { timeout: 120_000 })
               outputs.push({ tap: t, stdout: r.stdout.trim(), stderr: r.stderr.trim() })
             }
-            invalidateCache()
+            notifyMcpChange()
             return { ok: true, kind, removed: names, outputs }
           }
           const flag = kind === "cask" ? "--cask" : "--formula"
           const r = await runBrew(["uninstall", flag, ...names], { timeout: 300_000 })
-          invalidateCache()
+          notifyMcpChange()
           return { ok: true, kind, removed: names, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
         },
       },
@@ -396,22 +413,30 @@ export const BrewSync = async (_input, rawOptions) => {
           },
         },
         async execute(args = {}) {
+          const notifyMcpChange = () => {
+            invalidateCache()
+            broadcastEvent("inventory-changed", { at: new Date().toISOString(), sources: ["mcp"] })
+          }
           if (args.kind === "npm") {
             if (args.all) {
               const r = await runNpm(["update", "-g"], { timeout: 300_000 })
+              notifyMcpChange()
               return { ok: true, kind: "npm", all: true, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
             }
             const names = assertValidNpmNames(args.packages)
             const r = await runNpm(["install", "-g", ...names.map((n) => `${n}@latest`)], { timeout: 300_000 })
+            notifyMcpChange()
             return { ok: true, kind: "npm", upgraded: names, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
           }
           if (args.all) {
             const r = await runBrew(["upgrade"], { timeout: 540_000 })
+            notifyMcpChange()
             return { ok: true, all: true, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
           }
           const kind = args.kind === "cask" ? "cask" : "formula"
           const names = assertValidNames(args.packages, "package")
           const r = await runBrew(["upgrade", kind === "cask" ? "--cask" : "--formula", ...names], { timeout: 540_000 })
+          notifyMcpChange()
           return { ok: true, kind, upgraded: names, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
         },
       },
@@ -478,8 +503,9 @@ export const BrewSync = async (_input, rawOptions) => {
             const r = await runNpm(["install", "-g", ...plan.npm], { timeout: 300_000 })
             outputs.push({ step: "install npm", stdout: r.stdout.trim(), stderr: r.stderr.trim() })
           }
+          await syncLastSeen().catch(() => {})
           invalidateCache()
-          syncLastSeen().catch(() => {})
+          broadcastEvent("inventory-changed", { at: new Date().toISOString(), sources: ["mcp"] })
           return { ok: true, installed: plan, outputs }
         },
       },
