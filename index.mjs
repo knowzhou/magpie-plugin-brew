@@ -69,7 +69,7 @@ function startPageService(opts) {
     ? opts.port
     : (Number.isInteger(envPort) && envPort > 0 ? envPort : DEFAULT_PORT)
 
-  const { server, jobManager, scheduler, invalidateCache, syncLastSeen, runAutoInstallCheck, broadcastEvent } = createBrewServer({
+  const { server, jobManager, scheduler, invalidateCache, syncLastSeen, runAutoInstallCheck, broadcastEvent, closeEvents } = createBrewServer({
     getInitialOptions: () => opts,
   })
   stopActiveServer = startListeningInBackground(server, port)
@@ -112,6 +112,7 @@ function startPageService(opts) {
       activeWatcher = null
     }
     if (stopActiveServer) {
+      closeEvents()
       stopActiveServer()
       stopActiveServer = null
     }

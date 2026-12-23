@@ -1,6 +1,9 @@
 import assert from "node:assert/strict"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import os from "node:os"
+import path from "node:path"
 import test from "node:test"
-import { assertValidNpmNames, isVersionNewer, parseGlobalNpmList, parseGlobalNpmOutdated } from "../lib/npm.mjs"
+import { assertValidNpmNames, attachNpmInstallTimes, isVersionNewer, parseGlobalNpmList, parseGlobalNpmOutdated } from "../lib/npm.mjs"
 import { computeDiff, normalizeOptions } from "../lib/sync.mjs"
 
 test("parseGlobalNpmList parses scoped and unscoped globals while excluding npm and corepack", () => {
@@ -92,4 +95,26 @@ test("computeDiff syncs global npm packages and respects ignore list", () => {
   assert.deepEqual(diff.npm.extra, ["tsx"])
   assert.deepEqual(diff.npm.synced, ["agy-byom"])
   assert.deepEqual(diff.npm.ignored, ["local-only"])
+})
+
+test("attachNpmInstallTimes records on-disk install timestamps for scoped and unscoped npm globals", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "brew-sync-npm-ts-"))
+  try {
+    const fakeBin = path.join(root, "bin", "npm")
+    const pkg1Dir = path.join(root, "lib", "node_modules", "ms")
+    const pkg2Dir = path.join(root, "lib", "node_modules", "@opencode", "browse")
+    await mkdir(path.dirname(fakeBin), { recursive: true })
+    await mkdir(pkg1Dir, { recursive: true })
+    await mkdir(pkg2Dir, { recursive: true })
+    await writeFile(path.join(pkg1Dir, "package.json"), "{}\n")
+    await writeFile(path.join(pkg2Dir, "package.json"), "{}\n")
+
+    const pkgs = [{ name: "ms" }, { name: "@opencode/browse" }, { name: "missing-pkg" }]
+    await attachNpmInstallTimes(fakeBin, pkgs)
+    assert.ok(Number.isFinite(Date.parse(pkgs[0].installedAt)))
+    assert.ok(Number.isFinite(Date.parse(pkgs[1].installedAt)))
+    assert.equal(pkgs[2].installedAt, undefined)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })

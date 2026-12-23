@@ -368,6 +368,11 @@
     } catch {
     } finally {
       state.autoPushing = false
+      if (state.pendingInventoryRefresh && !state.es) {
+        state.pendingInventoryRefresh = false
+        state.lastAutoPushKey = ""
+        load(true)
+      }
     }
   }
 
@@ -588,6 +593,7 @@
       if (active) watchJob(active)
     } catch {}
     let hasConnectedEvents = false
+    let sseRetries = 0
     async function attachActiveJobIfAny() {
       if (state.es) return
       try {
@@ -606,6 +612,7 @@
       es.addEventListener("ready", (ev) => {
         const isReconnect = hasConnectedEvents
         hasConnectedEvents = true
+        sseRetries = 0
         try {
           const info = JSON.parse(ev.data)
           if (info?.uiVersion && state.uiVersion && info.uiVersion !== state.uiVersion) {
@@ -613,9 +620,13 @@
             return
           }
         } catch {}
-        if (isReconnect && !state.es && !state.autoPushing) {
-          state.lastAutoPushKey = ""
-          load(false).then(() => attachActiveJobIfAny())
+        if (isReconnect && !state.es) {
+          if (state.autoPushing) {
+            state.pendingInventoryRefresh = true
+          } else {
+            state.lastAutoPushKey = ""
+            load(true).then(() => attachActiveJobIfAny())
+          }
         }
       })
       es.addEventListener("job-active", (ev) => {
@@ -627,17 +638,27 @@
         } catch {}
       })
       es.addEventListener("job-done", () => {
-        if (!state.es && !state.autoPushing) load(true)
+        if (state.es) return
+        if (state.autoPushing) {
+          state.pendingInventoryRefresh = true
+          return
+        }
+        load(true)
       })
       es.addEventListener("inventory-changed", () => {
-        if (!state.es && !state.autoPushing) {
-          state.lastAutoPushKey = ""
-          load(true)
+        if (state.es) return
+        if (state.autoPushing) {
+          state.pendingInventoryRefresh = true
+          return
         }
+        state.lastAutoPushKey = ""
+        load(true)
       })
       es.onerror = () => {
         es.close()
-        setTimeout(connectEvents, 3000)
+        const delay = sseRetries === 0 ? 800 : 3000
+        sseRetries++
+        setTimeout(connectEvents, delay)
       }
     }
     connectEvents()

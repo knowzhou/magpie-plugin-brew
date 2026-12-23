@@ -1731,6 +1731,11 @@
       // keep UI usable; user can still click Merge manually
     } finally {
       state.autoPushing = false
+      if (state.pendingInventoryRefresh && !state.eventSource) {
+        state.pendingInventoryRefresh = false
+        state.lastAutoPushKey = ""
+        loadAll({ refresh: true, autoPush: true })
+      }
     }
   }
 
@@ -2290,6 +2295,7 @@
     // Subscribe to server-pushed fs.watch & background job events
     // for instant detection of terminal changes, scheduled/auto-sync jobs, and multi-Mac sync restarts.
     let hasConnectedEvents = false
+    let sseRetries = 0
     async function attachActiveJobIfAny() {
       if (state.eventSource) return
       try {
@@ -2308,6 +2314,7 @@
       es.addEventListener("ready", (ev) => {
         const isReconnect = hasConnectedEvents
         hasConnectedEvents = true
+        sseRetries = 0
         try {
           const info = JSON.parse(ev.data)
           if (info?.uiVersion && state.uiVersion && info.uiVersion !== state.uiVersion) {
@@ -2316,10 +2323,14 @@
           }
         } catch {}
         // On SSE reconnect (e.g. Magpie restarted the plugin host after receiving synced options from another Mac),
-        // reload manifest/diff and attach to any startup auto-sync job.
-        if (isReconnect && !state.eventSource && !state.autoPushing) {
-          state.lastAutoPushKey = ""
-          loadAll({ refresh: false, autoPush: true }).then(() => attachActiveJobIfAny())
+        // force-refresh inventory/diff and attach to any startup auto-sync job.
+        if (isReconnect && !state.eventSource) {
+          if (state.autoPushing) {
+            state.pendingInventoryRefresh = true
+          } else {
+            state.lastAutoPushKey = ""
+            loadAll({ refresh: true, autoPush: true }).then(() => attachActiveJobIfAny())
+          }
         }
       })
       es.addEventListener("job-active", (ev) => {
@@ -2331,23 +2342,31 @@
         } catch {}
       })
       es.addEventListener("job-done", () => {
-        if (!state.eventSource && !state.autoPushing) {
-          loadAll({ refresh: true, autoPush: true })
-          if (state.tab === "schedule") {
-            api("./api/schedule").then((s) => { state.scheduleStatus = s; renderScheduleTab() }).catch(() => {})
-          }
-          if (state.tab === "services") loadServices()
+        if (state.eventSource) return
+        if (state.autoPushing) {
+          state.pendingInventoryRefresh = true
+          return
         }
+        loadAll({ refresh: true, autoPush: true })
+        if (state.tab === "schedule") {
+          api("./api/schedule").then((s) => { state.scheduleStatus = s; renderScheduleTab() }).catch(() => {})
+        }
+        if (state.tab === "services") loadServices()
       })
       es.addEventListener("inventory-changed", () => {
-        if (!state.eventSource && !state.autoPushing) {
-          state.lastAutoPushKey = ""
-          loadAll({ refresh: true, autoPush: true })
+        if (state.eventSource) return
+        if (state.autoPushing) {
+          state.pendingInventoryRefresh = true
+          return
         }
+        state.lastAutoPushKey = ""
+        loadAll({ refresh: true, autoPush: true })
       })
       es.onerror = () => {
         es.close()
-        setTimeout(connectEvents, 3000)
+        const delay = sseRetries === 0 ? 800 : 3000
+        sseRetries++
+        setTimeout(connectEvents, delay)
       }
     }
     connectEvents()
