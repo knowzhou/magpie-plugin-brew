@@ -192,6 +192,7 @@
       tabNpm: "npm (-g)",
       tabTaps: "Taps",
       tabServices: "Services",
+      tabAi: "AI Tasks",
       tabSearch: "Search & Install",
       tabSchedule: "Schedule",
       tabDoctor: "Doctor",
@@ -320,6 +321,28 @@
       filterPlaceholder: "Filter installed packages…",
       searching: "Searching Homebrew…",
       noSearchResults: "No matching formulae or casks found.",
+      aiTitle: "AI Maintenance Chat",
+      aiHint: "Run interactive Homebrew & npm maintenance tasks via OpenCode, Claude Code, or Codex CLI.",
+      aiNewChat: "New Chat",
+      aiSmartUpgradeBtn: "AI Smart Upgrade",
+      aiCliLabel: "CLI",
+      aiAgentLabel: "Agent",
+      aiModelLabel: "Model",
+      aiAgentDefault: "Default",
+      aiAutoApprove: "Auto-approve (--auto)",
+      aiSend: "Send",
+      aiStop: "Stop",
+      aiSendHint: "Cmd/Ctrl + Enter to send · Follow-up messages continue the same session",
+      aiSessionContinuing: "Continuing current session · Click New Chat to reset",
+      aiInputPlaceholder: "Ask the selected AI agent to upgrade packages, fix quarantine flags, run brew doctor…",
+      aiEmptyChat: "Pick a preset above (e.g. AI Smart Upgrade with 32-segment parallel downloads, pipelined cask upgrades, quarantine fix, brew doctor & npm -g) or type your own instruction below.",
+      aiYou: "You",
+      aiRunning: "Running…",
+      aiDone: "Done",
+      aiFailed: "Failed",
+      aiCancelled: "Cancelled",
+      aiNotInstalled: (cli) => `${cli} CLI is not installed on this Mac.`,
+      aiReadyMeta: (name, ver) => `Ready · ${name}${ver ? ` ${ver}` : ""} (per-Mac local setting)`,
       installedTag: "Installed",
     },
     zh: {
@@ -336,6 +359,7 @@
       tabNpm: "npm (-g)",
       tabTaps: "Taps",
       tabServices: "服务",
+      tabAi: "AI 任务",
       tabSearch: "搜索安装",
       tabSchedule: "定时任务",
       tabDoctor: "诊断",
@@ -464,6 +488,28 @@
       filterPlaceholder: "筛选已安装的包…",
       searching: "正在搜索 Homebrew…",
       noSearchResults: "未找到匹配的 formula 或 cask。",
+      aiTitle: "AI 维护对话",
+      aiHint: "通过 OpenCode、Claude Code 或 Codex CLI 以对话方式执行 Homebrew 与 npm 维护任务（支持多轮追问与切换 Agent）。",
+      aiNewChat: "新对话",
+      aiSmartUpgradeBtn: "一键 AI 智能更新",
+      aiCliLabel: "工具",
+      aiAgentLabel: "Agent",
+      aiModelLabel: "模型",
+      aiAgentDefault: "默认",
+      aiAutoApprove: "自动授权 (--auto)",
+      aiSend: "发送",
+      aiStop: "停止",
+      aiSendHint: "Cmd/Ctrl + Enter 发送 · 后续消息会自动延续当前对话上下文",
+      aiSessionContinuing: "正在延续当前会话 · 点击「新对话」开启全新上下文",
+      aiInputPlaceholder: "输入任务指令，例如：32 段并行更新 brew 与 cask、修复应用不安全标记、运行 brew doctor、更新全局 npm…",
+      aiEmptyChat: "点击上方快捷任务（如「AI 智能全面更新」：32 段并行下载 + SHA256 校验 + Cask 边下边装 + 隔离修复 + brew doctor + npm -g）或在下方直接对话。",
+      aiYou: "你",
+      aiRunning: "执行中…",
+      aiDone: "已完成",
+      aiFailed: "失败",
+      aiCancelled: "已取消",
+      aiNotInstalled: (cli) => `当前 Mac 未检测到 ${cli} CLI。`,
+      aiReadyMeta: (name, ver) => `就绪 · ${name}${ver ? ` ${ver}` : ""}（本机独立配置）`,
       installedTag: "已安装",
     },
     "zh-TW": {
@@ -480,6 +526,7 @@
       tabNpm: "npm (-g)",
       tabTaps: "Taps",
       tabServices: "服務",
+      tabAi: "AI 任務",
       tabSearch: "搜尋安裝",
       tabSchedule: "排程任務",
       tabDoctor: "診斷",
@@ -608,6 +655,28 @@
       filterPlaceholder: "篩選已安裝的套件…",
       searching: "正在搜尋 Homebrew…",
       noSearchResults: "找不到符合的 formula 或 cask。",
+      aiTitle: "AI 維護對話",
+      aiHint: "透過 OpenCode、Claude Code 或 Codex CLI 以對話方式執行 Homebrew 與 npm 維護任務（支援多輪追問與切換 Agent）。",
+      aiNewChat: "新對話",
+      aiSmartUpgradeBtn: "一鍵 AI 智慧更新",
+      aiCliLabel: "工具",
+      aiAgentLabel: "Agent",
+      aiModelLabel: "模型",
+      aiAgentDefault: "預設",
+      aiAutoApprove: "自動授權 (--auto)",
+      aiSend: "傳送",
+      aiStop: "停止",
+      aiSendHint: "Cmd/Ctrl + Enter 傳送 · 後續訊息會自動延續目前對話上下文",
+      aiSessionContinuing: "正在延續目前工作階段 · 點擊「新對話」開啟全新上下文",
+      aiInputPlaceholder: "輸入任務指令，例如：32 段並行更新 brew 與 cask、修復應用不安全標記、執行 brew doctor、更新全域 npm…",
+      aiEmptyChat: "點擊上方快捷任務（如「AI 智慧全面更新」）或在下方直接輸入指令對話。",
+      aiYou: "你",
+      aiRunning: "執行中…",
+      aiDone: "已完成",
+      aiFailed: "失敗",
+      aiCancelled: "已取消",
+      aiNotInstalled: (cli) => `目前 Mac 未偵測到 ${cli} CLI。`,
+      aiReadyMeta: (name, ver) => `就緒 · ${name}${ver ? ` ${ver}` : ""}（本機獨立設定）`,
       installedTag: "已安裝",
     },
     ja: {
@@ -624,6 +693,7 @@
       tabNpm: "npm (-g)",
       tabTaps: "Taps",
       tabServices: "サービス",
+      tabAi: "AI タスク",
       tabSearch: "検索して導入",
       tabSchedule: "スケジュール",
       tabDoctor: "診断",
@@ -752,6 +822,28 @@
       filterPlaceholder: "インストール済みパッケージを絞り込み…",
       searching: "Homebrew を検索中…",
       noSearchResults: "一致する formula または cask が見つかりませんでした。",
+      aiTitle: "AI メンテナンスチャット",
+      aiHint: "OpenCode / Claude Code / Codex CLI を使って対話形式で Homebrew・npm の保守タスクを実行します。",
+      aiNewChat: "新規チャット",
+      aiSmartUpgradeBtn: "AI スマート更新",
+      aiCliLabel: "CLI",
+      aiAgentLabel: "Agent",
+      aiModelLabel: "モデル",
+      aiAgentDefault: "デフォルト",
+      aiAutoApprove: "自動承認 (--auto)",
+      aiSend: "送信",
+      aiStop: "停止",
+      aiSendHint: "Cmd/Ctrl + Enter で送信 · 続けて入力すると同じセッションで対話します",
+      aiSessionContinuing: "現在のセッションを継続中 · 「新規チャット」でリセット",
+      aiInputPlaceholder: "例: 32分割並列DLで brew & cask を更新、隔離属性修復、brew doctor、npm -g 更新…",
+      aiEmptyChat: "上のプリセット（AI スマート一括更新など）を選ぶか、下の入力欄から対話形式で指示を送ってください。",
+      aiYou: "あなた",
+      aiRunning: "実行中…",
+      aiDone: "完了",
+      aiFailed: "失敗",
+      aiCancelled: "キャンセル",
+      aiNotInstalled: (cli) => `この Mac に ${cli} CLI が見つかりません。`,
+      aiReadyMeta: (name, ver) => `準備完了 · ${name}${ver ? ` ${ver}` : ""}（この Mac のみの設定）`,
       installedTag: "導入済み",
     },
   }
@@ -784,6 +876,11 @@
     config: null,
     configUpdatedAt: "",
     scheduleStatus: null,
+    aiStatus: null,
+    aiMessages: [], // { role: 'user' | 'assistant', label, text, status, jobId }
+    aiHasSession: false,
+    aiActiveJobId: null,
+    aiEventSource: null,
     selectedMissing: new Set(), // "tap:name" | "formula:name" | "cask:name"
     activeJobId: null,
     eventSource: null,
@@ -817,6 +914,8 @@
       if (typeof val === "string") el.textContent = val
     })
     $("installedSearch").placeholder = t.filterPlaceholder
+    const aiInput = $("aiInput")
+    if (aiInput) aiInput.placeholder = t.aiInputPlaceholder
   }
 
   function formatTime(iso) {
@@ -1682,12 +1781,302 @@
     }
   }
 
+  function renderAiTab() {
+    const t = L()
+    const lang = resolveLang(state.lang)
+    const info = state.aiStatus
+    if (!info) return
+
+    const providers = info.providers || []
+    const cfg = info.config || { provider: info.defaultProvider || "opencode", agent: "", model: "", autoApprove: true }
+    const provSel = $("aiProvider")
+    if (provSel) {
+      const curProv = cfg.provider || info.defaultProvider || "opencode"
+      provSel.replaceChildren(...providers.map((p) => {
+        const opt = document.createElement("option")
+        opt.value = p.id
+        opt.textContent = p.installed
+          ? `${p.name}${p.version ? ` (${p.version})` : ""}`
+          : `${p.name} (N/A)`
+        opt.disabled = !p.installed
+        return opt
+      }))
+      provSel.value = curProv
+    }
+
+    const activeProv = providers.find((p) => p.id === (provSel?.value || cfg.provider)) || providers[0]
+    const agentWrap = $("aiAgentWrap")
+    const agentSel = $("aiAgent")
+    if (agentWrap && agentSel) {
+      const showAgents = activeProv?.id === "opencode" && activeProv.installed
+      agentWrap.hidden = !showAgents
+      if (showAgents) {
+        const agents = activeProv.agents || []
+        const opts = [{ id: "", name: t.aiAgentDefault }, ...agents]
+        agentSel.replaceChildren(...opts.map((a) => {
+          const opt = document.createElement("option")
+          opt.value = a.id
+          opt.textContent = a.id ? `${a.name} (${a.id})` : a.name
+          if (a.description) opt.title = a.description
+          return opt
+        }))
+        agentSel.value = cfg.agent || ""
+      }
+    }
+
+    if ($("aiModel") && document.activeElement !== $("aiModel")) {
+      $("aiModel").value = cfg.model || ""
+    }
+    if ($("aiAutoApprove")) {
+      $("aiAutoApprove").checked = cfg.autoApprove !== false
+    }
+
+    const metaEl = $("aiMeta")
+    if (metaEl) {
+      metaEl.textContent = activeProv?.installed
+        ? t.aiReadyMeta(activeProv.name, activeProv.version)
+        : t.aiNotInstalled(activeProv?.name || "OpenCode")
+    }
+
+    const presetsEl = $("aiPresets")
+    if (presetsEl) {
+      presetsEl.replaceChildren(...(info.presets || []).map((preset) => {
+        const btn = document.createElement("button")
+        btn.type = "button"
+        btn.className = "ai-preset-chip"
+        btn.textContent = preset.title?.[lang] || preset.title?.en || preset.id
+        btn.title = preset.description?.[lang] || preset.description?.en || ""
+        btn.onclick = () => {
+          $("aiInput").value = preset.prompt
+          $("aiInput").focus()
+        }
+        return btn
+      }))
+    }
+
+    const running = Boolean(state.aiActiveJobId)
+    if ($("btnAiSend")) $("btnAiSend").disabled = running || !activeProv?.installed
+    if ($("btnAiSmartUpgrade")) $("btnAiSmartUpgrade").disabled = running || !activeProv?.installed
+    if ($("btnAiStop")) $("btnAiStop").hidden = !running
+    if ($("aiSessionHint")) {
+      $("aiSessionHint").textContent = state.aiHasSession ? t.aiSessionContinuing : t.aiSendHint
+    }
+
+    renderAiMessages()
+  }
+
+  function renderAiMessages() {
+    const t = L()
+    const box = $("aiChatLog")
+    if (!box) return
+    if (state.aiMessages.length === 0) {
+      const empty = document.createElement("div")
+      empty.className = "ai-empty"
+      empty.textContent = t.aiEmptyChat
+      box.replaceChildren(empty)
+      return
+    }
+    box.replaceChildren(...state.aiMessages.map((m) => {
+      const wrap = document.createElement("div")
+      wrap.className = `ai-msg ${m.role}`
+
+      const head = document.createElement("div")
+      head.className = "ai-msg-head"
+      const role = document.createElement("span")
+      role.className = "ai-msg-role"
+      if (m.role === "assistant") {
+        const dot = document.createElement("span")
+        dot.className = "dot" + (m.status === "succeeded" ? " ok" : (m.status === "failed" || m.status === "cancelled") ? " err" : "")
+        role.append(dot)
+      }
+      const roleText = document.createElement("span")
+      roleText.textContent = m.role === "user" ? t.aiYou : (m.label || "AI")
+      role.append(roleText)
+      head.append(role)
+
+      if (m.role === "assistant" && m.status) {
+        const st = document.createElement("span")
+        st.textContent = m.status === "running" || m.status === "queued"
+          ? t.aiRunning
+          : m.status === "succeeded"
+            ? t.aiDone
+            : m.status === "cancelled"
+              ? t.aiCancelled
+              : t.aiFailed
+        head.append(st)
+      }
+
+      const pre = document.createElement("pre")
+      pre.className = "ai-msg-body"
+      pre.textContent = m.text || (m.status === "running" || m.status === "queued" ? t.aiRunning : "")
+
+      wrap.append(head, pre)
+      return wrap
+    }))
+    box.scrollTop = box.scrollHeight
+  }
+
+  async function loadAiStatus(force = false) {
+    try {
+      state.aiStatus = await api(`./api/ai/status${force ? "?refresh=1" : ""}`)
+      renderAiTab()
+    } catch (err) {
+      showError(String(err?.message || err))
+    }
+  }
+
+  async function saveAiPrefs() {
+    if (!state.aiStatus) return
+    const ai = {
+      provider: $("aiProvider")?.value || "opencode",
+      agent: $("aiAgent")?.value || "",
+      model: ($("aiModel")?.value || "").trim(),
+      autoApprove: Boolean($("aiAutoApprove")?.checked),
+      archived: false,
+    }
+    try {
+      const res = await api("./api/prefs", { method: "POST", body: { ai } })
+      if (res.ai) state.aiStatus.config = res.ai
+      renderAiTab()
+      showToast(L().savedLocalToast)
+    } catch (err) {
+      showError(String(err?.message || err))
+    }
+  }
+
+  async function sendAiPrompt({ prompt = "", presetId = "" } = {}) {
+    if (state.aiActiveJobId) return
+    if (!state.aiStatus) await loadAiStatus(false)
+    const info = state.aiStatus
+    const preset = presetId ? (info?.presets || []).find((p) => p.id === presetId) : null
+    const text = String(prompt || (preset ? preset.prompt : "")).trim()
+    if (!text) return
+
+    const provider = $("aiProvider")?.value || info?.config?.provider || info?.defaultProvider || "opencode"
+    const agent = provider === "opencode" ? ($("aiAgent")?.value || "") : ""
+    const model = ($("aiModel")?.value || "").trim()
+    const autoApprove = $("aiAutoApprove") ? Boolean($("aiAutoApprove").checked) : true
+    const continueSession = state.aiHasSession && !presetId
+    const provMeta = (info?.providers || []).find((p) => p.id === provider)
+    const label = `${provMeta?.name || provider}${agent ? ` · ${agent}` : ""}`
+
+    const userDisplay = preset
+      ? (preset.title?.[resolveLang(state.lang)] || preset.title?.en || preset.id)
+      : text
+    state.aiMessages.push({ role: "user", text: userDisplay })
+    const assistantMsg = { role: "assistant", label, text: "", status: "queued", jobId: "" }
+    state.aiMessages.push(assistantMsg)
+    if (!presetId) $("aiInput").value = ""
+    renderAiTab()
+    showError("")
+
+    try {
+      const { job } = await api("./api/ai/run", {
+        method: "POST",
+        body: {
+          presetId: presetId || undefined,
+          prompt: text,
+          provider,
+          agent,
+          model,
+          autoApprove,
+          continueSession,
+          title: preset ? `Brew Sync: ${preset.id}` : `Brew Sync AI (${provider})`,
+        },
+      })
+      assistantMsg.jobId = job.id
+      state.aiActiveJobId = job.id
+      setBusy(true)
+      renderAiTab()
+
+      if (state.aiEventSource) {
+        state.aiEventSource.close()
+        state.aiEventSource = null
+      }
+      const es = new EventSource(`./api/jobs/${job.id}/stream`)
+      state.aiEventSource = es
+
+      const appendEntry = (entry) => {
+        if (!entry || entry.stream === "system") return
+        if (entry.stream === "cmd") {
+          assistantMsg.text += (assistantMsg.text ? "\n" : "") + entry.line + "\n"
+        } else {
+          assistantMsg.text += entry.line + "\n"
+        }
+        renderAiMessages()
+      }
+
+      es.addEventListener("init", (ev) => {
+        const j = JSON.parse(ev.data)
+        assistantMsg.status = j.status
+        assistantMsg.text = ""
+        for (const e of j.logs || []) appendEntry(e)
+        renderAiTab()
+      })
+      es.addEventListener("status", (ev) => {
+        const j = JSON.parse(ev.data)
+        assistantMsg.status = j.status
+        renderAiTab()
+      })
+      es.addEventListener("log", (ev) => appendEntry(JSON.parse(ev.data)))
+      const finishAi = (finalJob) => {
+        es.close()
+        if (state.aiEventSource === es) state.aiEventSource = null
+        state.aiActiveJobId = null
+        setBusy(false)
+        assistantMsg.status = finalJob?.status || "failed"
+        if (finalJob?.error && !assistantMsg.text.includes(finalJob.error)) {
+          assistantMsg.text += `\n${finalJob.error}\n`
+        }
+        if (finalJob?.status === "succeeded") {
+          state.aiHasSession = true
+        }
+        renderAiTab()
+        loadAll({ refresh: true, autoPush: true })
+      }
+      let done = false
+      es.addEventListener("done", (ev) => {
+        if (done) return
+        done = true
+        finishAi(JSON.parse(ev.data))
+      })
+      es.onerror = async () => {
+        es.close()
+        if (state.aiEventSource === es) state.aiEventSource = null
+        if (done) return
+        try {
+          for (let i = 0; i < 120; i++) {
+            await new Promise((r) => setTimeout(r, 1500))
+            const cur = await api(`./api/jobs/${job.id}`, { retries: 2 })
+            assistantMsg.status = cur.status
+            assistantMsg.text = (cur.logs || []).filter((e) => e.stream !== "system").map((e) => e.line).join("\n")
+            renderAiTab()
+            if (cur.status === "succeeded" || cur.status === "failed" || cur.status === "cancelled") {
+              done = true
+              finishAi(cur)
+              return
+            }
+          }
+        } catch {}
+        done = true
+        finishAi(null)
+      }
+    } catch (err) {
+      assistantMsg.status = "failed"
+      assistantMsg.text = String(err?.message || err)
+      state.aiActiveJobId = null
+      setBusy(false)
+      renderAiTab()
+    }
+  }
+
   function renderAll() {
     applyStaticWords()
     renderHeaderAndTiles()
     renderSyncTab()
     renderInstalledTab()
     renderServicesTab()
+    renderAiTab()
     renderScheduleTab()
     renderDoctorTab()
     renderConfigTab()
@@ -2063,7 +2452,7 @@
     const isPkgTab = ["formula", "cask", "npm", "tap"].includes(tab)
     $("mainTabs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)))
     $("panel-installed").hidden = !isPkgTab
-    for (const id of ["services", "schedule", "doctor", "config"]) {
+    for (const id of ["services", "ai", "schedule", "doctor", "config"]) {
       $(`panel-${id}`).hidden = id !== tab
     }
     if (isPkgTab) {
@@ -2072,6 +2461,9 @@
     }
     if (tab === "services") {
       loadServices()
+    }
+    if (tab === "ai") {
+      loadAiStatus(false)
     }
     if (tab === "config") {
       loadConfig()
@@ -2271,6 +2663,38 @@
     $("jobDrawer").hidden = true
   }
 
+  // AI Tasks tab event bindings
+  $("aiProvider")?.addEventListener("change", () => saveAiPrefs())
+  $("aiAgent")?.addEventListener("change", () => saveAiPrefs())
+  $("aiModel")?.addEventListener("change", () => saveAiPrefs())
+  $("aiAutoApprove")?.addEventListener("change", () => saveAiPrefs())
+  $("btnAiNewChat")?.addEventListener("click", () => {
+    if (state.aiActiveJobId) {
+      api(`./api/jobs/${state.aiActiveJobId}/cancel`, { method: "POST" }).catch(() => {})
+    }
+    state.aiMessages = []
+    state.aiHasSession = false
+    renderAiTab()
+  })
+  $("btnAiSmartUpgrade")?.addEventListener("click", () => {
+    state.aiHasSession = false
+    sendAiPrompt({ presetId: "smart-upgrade" })
+  })
+  $("btnAiSend")?.addEventListener("click", () => {
+    sendAiPrompt({ prompt: $("aiInput")?.value || "" })
+  })
+  $("btnAiStop")?.addEventListener("click", () => {
+    if (state.aiActiveJobId) {
+      api(`./api/jobs/${state.aiActiveJobId}/cancel`, { method: "POST" }).catch(() => {})
+    }
+  })
+  $("aiInput")?.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+      e.preventDefault()
+      sendAiPrompt({ prompt: $("aiInput")?.value || "" })
+    }
+  })
+
   themeListeners.push(() => renderAll())
 
   // --- Boot ---
@@ -2336,13 +2760,17 @@
       es.addEventListener("job-active", (ev) => {
         try {
           const job = JSON.parse(ev.data)
-          if (job?.id && (!state.eventSource || state.activeJobId !== job.id)) {
+          if (job?.id && job.id !== state.aiActiveJobId && (!state.eventSource || state.activeJobId !== job.id)) {
             watchJob(job)
           }
         } catch {}
       })
-      es.addEventListener("job-done", () => {
-        if (state.eventSource) return
+      es.addEventListener("job-done", (ev) => {
+        try {
+          const job = JSON.parse(ev.data)
+          if (job?.id && job.id === state.aiActiveJobId) return
+        } catch {}
+        if (state.eventSource || state.aiActiveJobId) return
         if (state.autoPushing) {
           state.pendingInventoryRefresh = true
           return
@@ -2354,7 +2782,7 @@
         if (state.tab === "services") loadServices()
       })
       es.addEventListener("inventory-changed", () => {
-        if (state.eventSource) return
+        if (state.eventSource || state.aiActiveJobId) return
         if (state.autoPushing) {
           state.pendingInventoryRefresh = true
           return

@@ -66,6 +66,7 @@
     <button type="button" role="tab" data-tab="npm" aria-selected="false" data-t="tabNpm">npm (-g)</button>
     <button type="button" role="tab" data-tab="tap" aria-selected="false" data-t="tabTaps">Taps</button>
     <button type="button" role="tab" data-tab="services" aria-selected="false" data-t="tabServices">Services</button>
+    <button type="button" role="tab" data-tab="ai" aria-selected="false" data-t="tabAi">AI Tasks</button>
     <button type="button" role="tab" data-tab="schedule" aria-selected="false" data-t="tabSchedule">Schedule</button>
     <button type="button" role="tab" data-tab="doctor" aria-selected="false" data-t="tabDoctor">Doctor</button>
     <button type="button" role="tab" data-tab="config" aria-selected="false" data-t="tabConfig">Config</button>
@@ -108,6 +109,56 @@
     <div class="card list-card">
       <ul class="pkg-list" id="servicesList"></ul>
       <p class="empty" id="servicesEmpty" hidden></p>
+    </div>
+  </section>
+
+  <!-- TAB: AI TASKS (Conversational OpenCode / Claude / Codex) -->
+  <section class="panel" id="panel-ai" hidden>
+    <div class="card ai-card">
+      <div class="sync-head">
+        <div>
+          <h2 data-t="aiTitle">AI Maintenance Chat</h2>
+          <p class="muted" id="aiMeta" data-t="aiHint">Run interactive Homebrew &amp; npm maintenance tasks via OpenCode, Claude Code, or Codex CLI.</p>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn small" id="btnAiNewChat" data-t="aiNewChat">New Chat</button>
+          <button type="button" class="btn small primary" id="btnAiSmartUpgrade" data-t="aiSmartUpgradeBtn">Smart Upgrade</button>
+        </div>
+      </div>
+
+      <div class="ai-controls" id="aiControls">
+        <label class="ai-field">
+          <span class="ai-label" data-t="aiCliLabel">CLI</span>
+          <select class="input ai-select" id="aiProvider"></select>
+        </label>
+        <label class="ai-field" id="aiAgentWrap">
+          <span class="ai-label" data-t="aiAgentLabel">Agent</span>
+          <select class="input ai-select" id="aiAgent"></select>
+        </label>
+        <label class="ai-field ai-field-model">
+          <span class="ai-label" data-t="aiModelLabel">Model</span>
+          <input type="text" class="input ai-model-input" id="aiModel" placeholder="default">
+        </label>
+        <label class="chk">
+          <input type="checkbox" id="aiAutoApprove">
+          <span data-t="aiAutoApprove">Auto-approve (--auto)</span>
+        </label>
+      </div>
+
+      <div class="ai-presets" id="aiPresets"></div>
+
+      <div class="ai-chat-log" id="aiChatLog"></div>
+
+      <div class="ai-composer">
+        <textarea class="input ai-textarea" id="aiInput" rows="3" placeholder="Ask the selected AI agent to upgrade packages, fix quarantine flags, run brew doctor…"></textarea>
+        <div class="ai-composer-foot">
+          <span class="muted ai-tip" id="aiSessionHint" data-t="aiSendHint">Cmd/Ctrl + Enter to send</span>
+          <div class="btn-row">
+            <button type="button" class="btn small danger" id="btnAiStop" data-t="aiStop" hidden>Stop</button>
+            <button type="button" class="btn small primary" id="btnAiSend" data-t="aiSend">Send</button>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 

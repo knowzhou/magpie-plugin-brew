@@ -630,3 +630,86 @@ test("SSE /api/events broadcasts job-active and job-done, and JobManager cancels
   assert.match(combinedEvents, /event: job-done/)
   evReq.emit("close")
 })
+
+test("AI endpoints expose OpenCode/Claude/Codex providers, presets, local prefs, and stream conversational runs", async () => {
+  const aiCalls = []
+  const spawnAiFn = (args, { provider } = {}) => {
+    aiCalls.push({ provider, args })
+    const child = new EventEmitter()
+    child.stdout = new PassThrough()
+    child.stderr = new PassThrough()
+    child.killed = false
+    child.kill = () => { child.killed = true; child.emit("close", 143) }
+    queueMicrotask(() => {
+      child.stdout.write(`AI (${provider}) completed step\n`)
+      child.stdout.end()
+      child.stderr.end()
+      child.emit("close", 0)
+    })
+    return child
+  }
+
+  const { handler } = createBrewServer({
+    getInventoryFn: async () => ({
+      env: { platform: "darwin", arch: "arm64", hostname: "Test-Mac", installed: true, version: "7.0.0", prefix: "/opt/homebrew" },
+      npm: { installed: true, version: "12.0.0", packages: [] },
+      taps: [],
+      formulae: [],
+      casks: [],
+      leaves: [],
+      summary: { taps: 0, formulae: 0, leaves: 0, casks: 0, npm: 0, outdated: 0 },
+    }),
+    getAiInfoFn: async () => ({
+      defaultProvider: "opencode",
+      opencode: { id: "opencode", name: "OpenCode", installed: true, path: "/opt/homebrew/bin/opencode", version: "2.6.7", agents: [{ id: "build", name: "Build" }, { id: "plan", name: "Plan" }] },
+      providers: [
+        { id: "opencode", name: "OpenCode", installed: true, path: "/opt/homebrew/bin/opencode", version: "2.6.7", agents: [{ id: "build", name: "Build" }, { id: "plan", name: "Plan" }] },
+        { id: "claude", name: "Claude Code", installed: true, path: "/opt/homebrew/bin/claude", version: "2.1.0", agents: [] },
+        { id: "codex", name: "Codex CLI", installed: false, path: "", version: "", agents: [] },
+      ],
+    }),
+    jobs: new JobManager({ spawnAiFn }),
+    statePath: null,
+  })
+
+  const statusRes = await invoke(handler, { method: "GET", url: "/api/ai/status" })
+  assert.equal(statusRes.status, 200)
+  const st = statusRes.json()
+  assert.equal(st.defaultProvider, "opencode")
+  assert.equal(st.providers.length, 3)
+  assert.ok(st.presets.some((p) => p.id === "smart-upgrade"))
+
+  // Save per-Mac AI config via /api/prefs
+  const prefRes = await invoke(handler, {
+    method: "POST",
+    url: "/api/prefs",
+    body: { ai: { provider: "opencode", agent: "build", model: "anthropic/claude-sonnet-4-5", autoApprove: true } },
+  })
+  assert.equal(prefRes.status, 200)
+  assert.equal(prefRes.json().ai.agent, "build")
+
+  // Run built-in smart-upgrade preset
+  const run1 = await invoke(handler, {
+    method: "POST",
+    url: "/api/ai/run",
+    body: { presetId: "smart-upgrade" },
+  })
+  assert.equal(run1.status, 202)
+  const stream1 = await invoke(handler, { method: "GET", url: `/api/jobs/${run1.json().job.id}/stream` })
+  assert.match(stream1.text, /event: done/)
+  assert.equal(aiCalls[0].provider, "opencode")
+  assert.ok(aiCalls[0].args.includes("--agent"))
+  assert.ok(aiCalls[0].args.includes("build"))
+  assert.ok(aiCalls[0].args.includes("--auto"))
+
+  // Follow-up conversational turn continues the same session
+  const run2 = await invoke(handler, {
+    method: "POST",
+    url: "/api/ai/run",
+    body: { prompt: "Also run brew cleanup", continueSession: true },
+  })
+  assert.equal(run2.status, 202)
+  const stream2 = await invoke(handler, { method: "GET", url: `/api/jobs/${run2.json().job.id}/stream` })
+  assert.match(stream2.text, /event: done/)
+  assert.ok(aiCalls[1].args.includes("--continue"))
+})

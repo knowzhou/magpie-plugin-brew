@@ -16,6 +16,7 @@ import {
   SERVICE_ACTIONS,
 } from "./lib/brew.mjs"
 import { assertValidNpmNames, runNpm, searchNpmPackages } from "./lib/npm.mjs"
+import { AI_TASK_PRESETS, buildAiArgs, getPresetById, runAiTask } from "./lib/opencode.mjs"
 import { createBrewServer, startListeningInBackground } from "./lib/server.mjs"
 import {
   loadLastSeen,
@@ -590,6 +591,69 @@ export const BrewSync = async (_input, rawOptions) => {
         },
         async execute() {
           return getBrewConfig()
+        },
+      },
+
+      ai_task: {
+        description:
+          "Run an AI maintenance task using OpenCode (or selectable claude/codex CLI), e.g. 'smart-upgrade' (32-segment parallel download + SHA-256 + pipelined cask upgrade + quarantine fix + brew doctor + npm -g), 'fix-quarantine', 'doctor-fix', 'cleanup-audit', or a custom conversational prompt.",
+        args: {
+          type: "object",
+          properties: {
+            preset: {
+              type: "string",
+              enum: AI_TASK_PRESETS.map((p) => p.id),
+              description: "Built-in AI maintenance task preset",
+            },
+            prompt: {
+              type: "string",
+              description: "Custom task prompt (optional if preset is specified)",
+            },
+            provider: {
+              type: "string",
+              enum: ["opencode", "claude", "codex"],
+              description: "CLI agent runner (default: opencode)",
+            },
+            agent: {
+              type: "string",
+              description: "OpenCode agent ID (e.g. build, plan)",
+            },
+            model: {
+              type: "string",
+              description: "Optional model override (provider/model#variant)",
+            },
+            continueSession: {
+              type: "boolean",
+              description: "Continue the previous conversation session",
+            },
+          },
+        },
+        async execute(args = {}) {
+          const curOpts = await currentOptions()
+          const savedAi = curOpts.ai || {}
+          const preset = args.preset ? getPresetById(args.preset) : null
+          const prompt = typeof args.prompt === "string" && args.prompt.trim()
+            ? args.prompt.trim()
+            : (preset ? preset.prompt : "")
+          const built = buildAiArgs({
+            provider: args.provider || savedAi.provider || "opencode",
+            prompt,
+            agent: args.agent !== undefined ? args.agent : savedAi.agent,
+            model: args.model !== undefined ? args.model : savedAi.model,
+            autoApprove: savedAi.autoApprove !== false,
+            archived: Boolean(savedAi.archived),
+            continueSession: Boolean(args.continueSession),
+            title: preset ? `Brew Sync: ${preset.id}` : "Brew Sync: AI Task",
+          })
+          const r = await runAiTask(built)
+          invalidateCache()
+          syncLastSeen().catch(() => {})
+          return {
+            ok: true,
+            provider: r.provider,
+            stdout: r.stdout.trim(),
+            stderr: r.stderr.trim(),
+          }
         },
       },
     },
