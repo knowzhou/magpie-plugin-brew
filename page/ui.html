@@ -151,9 +151,22 @@
 
       <div class="ai-composer">
         <textarea class="input ai-textarea" id="aiInput" rows="3" placeholder="Ask the selected AI agent to upgrade packages, fix quarantine flags, run brew doctor…"></textarea>
+        <div class="ai-save-bar" id="aiSaveBar" hidden>
+          <input type="text" class="input ai-save-name" id="aiTaskName" placeholder="Task name (e.g. Daily Smart Upgrade)">
+          <select class="input ai-select" id="aiTaskInterval">
+            <option value="0" data-t="off">Off</option>
+            <option value="1" data-t="every1h">Every 1 hour</option>
+            <option value="6" data-t="every6h">Every 6 hours</option>
+            <option value="24" selected data-t="every24h">Daily</option>
+            <option value="168" data-t="every7d">Weekly</option>
+          </select>
+          <button type="button" class="btn small primary" id="btnAiConfirmSave" data-t="aiSaveConfirm">Save</button>
+          <button type="button" class="btn small" id="btnAiCancelSave" data-t="cancel">Cancel</button>
+        </div>
         <div class="ai-composer-foot">
           <span class="muted ai-tip" id="aiSessionHint" data-t="aiSendHint">Cmd/Ctrl + Enter to send</span>
           <div class="btn-row">
+            <button type="button" class="btn small" id="btnAiSaveTask" data-t="aiSaveTask">Save to Schedule</button>
             <button type="button" class="btn small danger" id="btnAiStop" data-t="aiStop" hidden>Stop</button>
             <button type="button" class="btn small primary" id="btnAiSend" data-t="aiSend">Send</button>
           </div>
@@ -245,6 +258,18 @@
           </div>
         </div>
       </div>
+    </div>
+
+    <div class="card" id="schedAiCard" style="margin-top:12px;">
+      <div class="sync-head">
+        <div>
+          <h3 data-t="schedAiTitle">Scheduled AI Tasks</h3>
+          <p class="muted" data-t="schedAiHint">AI tasks created in the AI Tasks tab can be scheduled, run, or deleted here.</p>
+        </div>
+        <button type="button" class="btn small" id="btnGoAiTab" data-t="schedAiCreate">+ Create AI Task</button>
+      </div>
+      <div class="sched-grid" id="schedAiList"></div>
+      <p class="empty" id="schedAiEmpty" hidden></p>
     </div>
   </section>
 

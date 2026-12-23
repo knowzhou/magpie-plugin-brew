@@ -70,12 +70,14 @@ function startPageService(opts) {
     ? opts.port
     : (Number.isInteger(envPort) && envPort > 0 ? envPort : DEFAULT_PORT)
 
-  const { server, jobManager, scheduler, invalidateCache, syncLastSeen, runAutoInstallCheck, broadcastEvent, closeEvents } = createBrewServer({
+  const { server, jobManager, scheduler, invalidateCache, syncLastSeen, runAutoInstallCheck, broadcastEvent, closeEvents, syncAiTasksToScheduler } = createBrewServer({
     getInitialOptions: () => opts,
   })
   stopActiveServer = startListeningInBackground(server, port)
   activeScheduler = scheduler
-  scheduler.configure(opts.schedule, { startTimers: process.env.MAGPIE_BREW_NO_AUTO_INSTALL !== "1" })
+  const startTimers = process.env.MAGPIE_BREW_NO_AUTO_INSTALL !== "1"
+  scheduler.configure(opts.schedule, { startTimers })
+  syncAiTasksToScheduler(opts.aiTasks || [], { startTimers })
 
   // Watch Cellar / Caskroom / Taps / global npm for instant terminal install/uninstall detection
   if (process.env.MAGPIE_BREW_NO_WATCH !== "1") {

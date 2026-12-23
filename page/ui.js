@@ -343,6 +343,17 @@
       aiCancelled: "Cancelled",
       aiNotInstalled: (cli) => `${cli} CLI is not installed on this Mac.`,
       aiReadyMeta: (name, ver) => `Ready · ${name}${ver ? ` ${ver}` : ""} (per-Mac local setting)`,
+      aiSaveTask: "Save to Schedule",
+      aiSaveConfirm: "Save",
+      aiTaskNamePlaceholder: "Task name (e.g. Daily Smart Upgrade)",
+      aiTaskSavedToast: (name) => `Saved AI task "${name}" — manage it in Schedule.`,
+      aiTaskDeletedToast: "Removed scheduled AI task.",
+      aiNeedPromptToast: "Enter or select a task prompt first.",
+      schedAiTitle: "Scheduled AI Tasks",
+      schedAiHint: "AI tasks saved from the AI Tasks tab can be scheduled, run, or deleted here.",
+      schedAiCreate: "+ Create AI Task",
+      schedAiEmpty: "No saved AI tasks yet. Open the AI Tasks tab, choose a preset or write a prompt, and click \"Save to Schedule\".",
+      delete: "Delete",
       installedTag: "Installed",
     },
     zh: {
@@ -510,6 +521,17 @@
       aiCancelled: "已取消",
       aiNotInstalled: (cli) => `当前 Mac 未检测到 ${cli} CLI。`,
       aiReadyMeta: (name, ver) => `就绪 · ${name}${ver ? ` ${ver}` : ""}（本机独立配置）`,
+      aiSaveTask: "存为定时任务",
+      aiSaveConfirm: "保存",
+      aiTaskNamePlaceholder: "任务名称（如：每日 AI 智能更新）",
+      aiTaskSavedToast: (name) => `已保存 AI 任务「${name}」，可在「定时任务」中管理。`,
+      aiTaskDeletedToast: "已删除 AI 定时任务。",
+      aiNeedPromptToast: "请先选择预设或输入任务提示词。",
+      schedAiTitle: "AI 定时任务",
+      schedAiHint: "在「AI 任务」中创建的任务会显示在这里，可随时设置定时周期、立即执行或删除。",
+      schedAiCreate: "+ 创建 AI 任务",
+      schedAiEmpty: "尚未创建 AI 定时任务。前往「AI 任务」选择预设或输入指令后点击「存为定时任务」即可。",
+      delete: "删除",
       installedTag: "已安装",
     },
     "zh-TW": {
@@ -677,6 +699,17 @@
       aiCancelled: "已取消",
       aiNotInstalled: (cli) => `目前 Mac 未偵測到 ${cli} CLI。`,
       aiReadyMeta: (name, ver) => `就緒 · ${name}${ver ? ` ${ver}` : ""}（本機獨立設定）`,
+      aiSaveTask: "存為排程任務",
+      aiSaveConfirm: "儲存",
+      aiTaskNamePlaceholder: "任務名稱（如：每日 AI 智慧更新）",
+      aiTaskSavedToast: (name) => `已儲存 AI 任務「${name}」，可在「排程任務」中管理。`,
+      aiTaskDeletedToast: "已刪除 AI 排程任務。",
+      aiNeedPromptToast: "請先選擇預設或輸入任務提示詞。",
+      schedAiTitle: "AI 排程任務",
+      schedAiHint: "在「AI 任務」中建立的任務會顯示在這裡，可隨時設定排程週期、立即執行或刪除。",
+      schedAiCreate: "+ 建立 AI 任務",
+      schedAiEmpty: "尚未建立 AI 排程任務。前往「AI 任務」選擇預設或輸入指令後點擊「存為排程任務」即可。",
+      delete: "刪除",
       installedTag: "已安裝",
     },
     ja: {
@@ -844,6 +877,17 @@
       aiCancelled: "キャンセル",
       aiNotInstalled: (cli) => `この Mac に ${cli} CLI が見つかりません。`,
       aiReadyMeta: (name, ver) => `準備完了 · ${name}${ver ? ` ${ver}` : ""}（この Mac のみの設定）`,
+      aiSaveTask: "定期タスクに保存",
+      aiSaveConfirm: "保存",
+      aiTaskNamePlaceholder: "タスク名（例: 毎日 AI スマート更新）",
+      aiTaskSavedToast: (name) => `AI タスク「${name}」を保存しました。「スケジュール」で管理できます。`,
+      aiTaskDeletedToast: "AI 定期タスクを削除しました。",
+      aiNeedPromptToast: "先にプリセットを選択するか指示を入力してください。",
+      schedAiTitle: "AI 定期タスク",
+      schedAiHint: "「AI タスク」で保存したタスクの周期設定・即時実行・削除をここで管理できます。",
+      schedAiCreate: "+ AI タスクを作成",
+      schedAiEmpty: "保存済みの AI タスクはありません。「AI タスク」タブで指示を入力し「定期タスクに保存」を押してください。",
+      delete: "削除",
       installedTag: "導入済み",
     },
   }
@@ -881,6 +925,7 @@
     aiHasSession: false,
     aiActiveJobId: null,
     aiEventSource: null,
+    aiLastPresetTitle: "",
     selectedMissing: new Set(), // "tap:name" | "formula:name" | "cask:name"
     activeJobId: null,
     eventSource: null,
@@ -916,6 +961,8 @@
     $("installedSearch").placeholder = t.filterPlaceholder
     const aiInput = $("aiInput")
     if (aiInput) aiInput.placeholder = t.aiInputPlaceholder
+    const aiTaskName = $("aiTaskName")
+    if (aiTaskName) aiTaskName.placeholder = t.aiTaskNamePlaceholder
   }
 
   function formatTime(iso) {
@@ -1512,6 +1559,106 @@
         el.textContent = t.schedLine(formatTime(task.lastRunAt), formatTime(task.nextRunAt), task.lastStatus)
       }
     }
+
+    const aiListEl = $("schedAiList")
+    const aiEmptyEl = $("schedAiEmpty")
+    if (aiListEl && aiEmptyEl) {
+      const aiTasks = state.scheduleStatus?.aiTasks || []
+      aiEmptyEl.hidden = aiTasks.length > 0
+      aiEmptyEl.textContent = t.schedAiEmpty
+      aiListEl.classList.toggle("sched-disabled", !enabled)
+      const intervalOptions = [
+        [0, t.off],
+        [1, t.every1h],
+        [6, t.every6h],
+        [24, t.every24h],
+        [168, t.every7d],
+      ]
+      aiListEl.replaceChildren(...aiTasks.map((task) => {
+        const row = document.createElement("div")
+        row.className = "sched-row"
+
+        const info = document.createElement("div")
+        info.className = "sched-info"
+        const titleRow = document.createElement("div")
+        titleRow.className = "sched-title-row"
+        const strong = document.createElement("strong")
+        strong.textContent = task.name || task.id
+        const badge = document.createElement("span")
+        badge.className = "pill"
+        badge.textContent = task.agent && task.provider === "opencode"
+          ? `${task.provider} · ${task.agent}`
+          : (task.provider || "opencode")
+        titleRow.append(strong, badge)
+
+        const meta = document.createElement("div")
+        meta.className = "sched-meta"
+        meta.textContent = t.schedLine(formatTime(task.lastRunAt), formatTime(task.nextRunAt), task.lastStatus)
+        info.append(titleRow, meta)
+
+        const ctrl = document.createElement("div")
+        ctrl.className = "sched-ctrl"
+
+        const sel = document.createElement("select")
+        sel.className = "input sched-select"
+        sel.disabled = !enabled
+        for (const [hrs, label] of intervalOptions) {
+          const opt = document.createElement("option")
+          opt.value = String(hrs)
+          opt.textContent = label
+          sel.append(opt)
+        }
+        sel.value = String(task.intervalHours ?? 0)
+        sel.addEventListener("change", async () => {
+          try {
+            const res = await api(`./api/ai/tasks/${encodeURIComponent(task.id)}/schedule`, {
+              method: "POST",
+              body: { intervalHours: Number(sel.value) || 0 },
+            })
+            if (res.scheduleStatus) state.scheduleStatus = res.scheduleStatus
+            if (state.aiStatus && res.tasks) state.aiStatus.tasks = res.tasks
+            renderScheduleTab()
+            showToast(L().savedLocalToast)
+          } catch (err) {
+            showError(String(err?.message || err))
+          }
+        })
+
+        const runBtn = document.createElement("button")
+        runBtn.type = "button"
+        runBtn.className = "btn small sched-run"
+        runBtn.textContent = t.runNow
+        runBtn.onclick = async () => {
+          try {
+            const res = await api("./api/schedule/run", { method: "POST", body: { task: task.id } })
+            if (res.schedule) { state.scheduleStatus = res.schedule; renderScheduleTab() }
+            if (res.triggered && res.job) watchJob(res.job)
+          } catch (err) {
+            showError(String(err?.message || err))
+          }
+        }
+
+        const delBtn = document.createElement("button")
+        delBtn.type = "button"
+        delBtn.className = "btn small danger"
+        delBtn.textContent = t.delete
+        delBtn.onclick = async () => {
+          try {
+            const res = await api(`./api/ai/tasks/${encodeURIComponent(task.id)}/delete`, { method: "POST", body: {} })
+            if (res.scheduleStatus) state.scheduleStatus = res.scheduleStatus
+            if (state.aiStatus && res.tasks) state.aiStatus.tasks = res.tasks
+            renderScheduleTab()
+            showToast(L().aiTaskDeletedToast)
+          } catch (err) {
+            showError(String(err?.message || err))
+          }
+        }
+
+        ctrl.append(sel, runBtn, delBtn)
+        row.append(info, ctrl)
+        return row
+      }))
+    }
   }
 
   function renderServicesTab() {
@@ -1848,6 +1995,7 @@
         btn.title = preset.description?.[lang] || preset.description?.en || ""
         btn.onclick = () => {
           $("aiInput").value = preset.prompt
+          state.aiLastPresetTitle = preset.title?.[lang] || preset.title?.en || preset.id
           $("aiInput").focus()
         }
         return btn
@@ -2682,6 +2830,58 @@
   })
   $("btnAiSend")?.addEventListener("click", () => {
     sendAiPrompt({ prompt: $("aiInput")?.value || "" })
+  })
+  $("btnAiSaveTask")?.addEventListener("click", () => {
+    const prompt = ($("aiInput")?.value || "").trim()
+    if (!prompt) {
+      showToast(L().aiNeedPromptToast)
+      $("aiInput")?.focus()
+      return
+    }
+    const bar = $("aiSaveBar")
+    const nameEl = $("aiTaskName")
+    if (bar && nameEl) {
+      const firstLine = prompt.split(/\r?\n/)[0].trim().slice(0, 40)
+      nameEl.value = state.aiLastPresetTitle || firstLine
+      bar.hidden = false
+      nameEl.focus()
+      nameEl.select()
+    }
+  })
+  $("btnAiCancelSave")?.addEventListener("click", () => {
+    const bar = $("aiSaveBar")
+    if (bar) bar.hidden = true
+  })
+  $("btnAiConfirmSave")?.addEventListener("click", async () => {
+    const prompt = ($("aiInput")?.value || "").trim()
+    const name = ($("aiTaskName")?.value || "").trim()
+    const intervalHours = Number($("aiTaskInterval")?.value) || 0
+    if (!prompt || !name) {
+      showToast(L().aiNeedPromptToast)
+      return
+    }
+    const provider = $("aiProvider")?.value || state.aiStatus?.config?.provider || "opencode"
+    const agent = provider === "opencode" ? ($("aiAgent")?.value || "") : ""
+    const model = ($("aiModel")?.value || "").trim()
+    const autoApprove = $("aiAutoApprove") ? Boolean($("aiAutoApprove").checked) : true
+    try {
+      const res = await api("./api/ai/tasks", {
+        method: "POST",
+        body: { name, prompt, provider, agent, model, autoApprove, intervalHours },
+      })
+      if (res.scheduleStatus) state.scheduleStatus = res.scheduleStatus
+      if (state.aiStatus && res.tasks) state.aiStatus.tasks = res.tasks
+      if ($("aiSaveBar")) $("aiSaveBar").hidden = true
+      state.aiLastPresetTitle = ""
+      renderScheduleTab()
+      showToast(L().aiTaskSavedToast(res.task?.name || name))
+    } catch (err) {
+      showError(String(err?.message || err))
+    }
+  })
+  $("btnGoAiTab")?.addEventListener("click", () => {
+    const aiTabBtn = $("mainTabs")?.querySelector("button[data-tab='ai']")
+    aiTabBtn?.click()
   })
   $("btnAiStop")?.addEventListener("click", () => {
     if (state.aiActiveJobId) {

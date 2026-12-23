@@ -712,4 +712,48 @@ test("AI endpoints expose OpenCode/Claude/Codex providers, presets, local prefs,
   const stream2 = await invoke(handler, { method: "GET", url: `/api/jobs/${run2.json().job.id}/stream` })
   assert.match(stream2.text, /event: done/)
   assert.ok(aiCalls[1].args.includes("--continue"))
+
+  // Create a saved AI task -> appears in /api/schedule, can update interval, run via /api/schedule/run, and delete
+  const createRes = await invoke(handler, {
+    method: "POST",
+    url: "/api/ai/tasks",
+    body: {
+      name: "Daily Smart Upgrade",
+      prompt: "Upgrade all brew & casks with 32-segment downloads",
+      provider: "opencode",
+      agent: "build",
+      intervalHours: 24,
+    },
+  })
+  assert.equal(createRes.status, 200)
+  const created = createRes.json().task
+  assert.match(created.id, /^ai-/)
+  assert.equal(createRes.json().scheduleStatus.aiTasks.length, 1)
+  assert.equal(createRes.json().scheduleStatus.aiTasks[0].intervalHours, 24)
+
+  const schedUpdate = await invoke(handler, {
+    method: "POST",
+    url: `/api/ai/tasks/${created.id}/schedule`,
+    body: { intervalHours: 168 },
+  })
+  assert.equal(schedUpdate.status, 200)
+  assert.equal(schedUpdate.json().scheduleStatus.aiTasks[0].intervalHours, 168)
+
+  const schedRun = await invoke(handler, {
+    method: "POST",
+    url: "/api/schedule/run",
+    body: { task: created.id },
+  })
+  assert.equal(schedRun.status, 202)
+  const stream3 = await invoke(handler, { method: "GET", url: `/api/jobs/${schedRun.json().job.id}/stream` })
+  assert.match(stream3.text, /event: done/)
+  assert.equal(aiCalls.length, 3)
+
+  const delRes = await invoke(handler, {
+    method: "POST",
+    url: `/api/ai/tasks/${created.id}/delete`,
+    body: {},
+  })
+  assert.equal(delRes.status, 200)
+  assert.equal(delRes.json().scheduleStatus.aiTasks.length, 0)
 })
