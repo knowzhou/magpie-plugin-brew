@@ -121,3 +121,34 @@ test("parseBrewConfig splits Homebrew and System key-value pairs cleanly", () =>
   assert.deepEqual(cfg.system.map((x) => x.key), ["CPU", "macOS", "Rosetta 2"])
   assert.equal(cfg.homebrew[2].value, "/opt/homebrew")
 })
+
+test("inventoryToSyncLists keeps explicitly requested formulae even when another formula depends on them", () => {
+  const sample = {
+    formulae: [
+      {
+        name: "python@3.13",
+        full_name: "python@3.13",
+        versions: { stable: "3.13.2" },
+        installed: [{ version: "3.13.2", installed_on_request: true }],
+      },
+      {
+        name: "yt-dlp",
+        full_name: "yt-dlp",
+        versions: { stable: "2026.1.1" },
+        installed: [{ version: "2026.1.1", installed_on_request: true }],
+      },
+      {
+        name: "pcre2",
+        full_name: "pcre2",
+        versions: { stable: "10.44" },
+        installed: [{ version: "10.44", installed_on_request: false }],
+      },
+    ],
+    casks: [],
+  }
+  // `brew leaves` omits python@3.13 because yt-dlp depends on it
+  const parsed = parseInstalledInfo(sample, new Set(["yt-dlp"]))
+  const lists = inventoryToSyncLists({ taps: [], leaves: ["yt-dlp"], ...parsed }, { leavesOnly: true })
+  assert.deepEqual(lists.formulae, ["python@3.13", "yt-dlp"])
+  assert.deepEqual(lists.allFormulae, ["pcre2", "python@3.13", "yt-dlp"])
+})

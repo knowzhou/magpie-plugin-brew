@@ -1,9 +1,13 @@
 import assert from "node:assert/strict"
 import { EventEmitter } from "node:events"
+import { mkdtemp, rm } from "node:fs/promises"
+import os from "node:os"
+import path from "node:path"
 import { PassThrough } from "node:stream"
 import test from "node:test"
 import { JobManager } from "../lib/jobs.mjs"
 import { createBrewServer } from "../lib/server.mjs"
+import { loadLastSeen } from "../lib/state.mjs"
 
 function createFakeSpawn() {
   const calls = []
@@ -285,4 +289,143 @@ test("HTTP service serves UI with macOS Wails frame-ancestors CSP and JSON/SSE e
   assert.equal(diffWithLocalPrefs.status, 200)
   assert.equal(diffWithLocalPrefs.json().options.settings.autoInstallMissing, false)
   assert.equal(diffWithLocalPrefs.json().options.schedule.enabled, false)
+})
+
+test("transient npm list failure does not mark global npm packages as removedLocally or wipe manifest", async () => {
+  const tmpDir = await mkdtemp(path.join(os.tmpdir(), "brew-sync-npmfail-"))
+  const statePath = path.join(tmpDir, "last-seen.json")
+  const prefsPath = path.join(tmpDir, "local-prefs.json")
+  let npmFailed = false
+
+  try {
+    const { handler } = createBrewServer({
+      getInventoryFn: async () => ({
+        env: { platform: "darwin", arch: "arm64", hostname: "Test-Mac", installed: true, version: "7.0.0", prefix: "/opt/homebrew" },
+        npm: npmFailed
+          ? { installed: true, version: "12.0.0", packages: [], listFailed: true, error: "ETIMEDOUT" }
+          : { installed: true, version: "12.0.0", packages: [{ name: "agy-byom", version: "1.5.11", kind: "npm" }] },
+        taps: [],
+        formulae: [
+          { name: "git", shortName: "git", tap: "homebrew/core", desc: "", version: "2.48.0", latestVersion: "2.48.0", outdated: false, installedOnRequest: true, isLeaf: true, kind: "formula" },
+        ],
+        casks: [],
+        leaves: ["git"],
+        summary: { taps: 0, formulae: 1, leaves: 1, casks: 0, npm: npmFailed ? 0 : 1, outdated: 0 },
+      }),
+      statePath,
+      prefsPath,
+    })
+
+    const opts = { manifest: { formulae: ["git"], npm: ["agy-byom"] } }
+    // Seed lastSeen with agy-byom installed
+    const first = await invoke(handler, { method: "POST", url: "/api/diff", body: { options: opts, refresh: true } })
+    assert.equal(first.json().diff.summary.inSync, true)
+
+    // Simulate transient npm list timeout
+    npmFailed = true
+    const second = await invoke(handler, { method: "POST", url: "/api/diff", body: { options: opts, refresh: true } })
+    assert.deepEqual(second.json().diff.npm.removedLocally, [])
+    assert.deepEqual(second.json().diff.npm.missing, [])
+
+    const built = await invoke(handler, { method: "POST", url: "/api/manifest/build", body: { options: opts, mode: "sync", refresh: true } })
+    assert.deepEqual(built.json().manifest.npm, ["agy-byom"])
+    assert.deepEqual(built.json().manifest.deleted.npm, {})
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true })
+  }
+})
+
+test("auto-sync continues remaining steps on partial failure and refreshes lastSeen after job completion", async () => {
+  const tmpDir = await mkdtemp(path.join(os.tmpdir(), "brew-sync-auto-"))
+  const statePath = path.join(tmpDir, "last-seen.json")
+  const prefsPath = path.join(tmpDir, "local-prefs.json")
+  const installedFormulae = new Set(["git", "dep-blocked", "old-tool"])
+  const installedCasks = new Set(["raycast"])
+  const calls = []
+
+  const spawnFn = (args) => {
+    calls.push(args)
+    const child = new EventEmitter()
+    child.stdout = new PassThrough()
+    child.stderr = new PassThrough()
+    child.killed = false
+    child.kill = () => { child.killed = true; child.emit("close", 143) }
+    queueMicrotask(() => {
+      // Simulate dep-blocked refusing to uninstall, while old-tool and fd succeed
+      if (args[0] === "uninstall" && args.includes("dep-blocked")) {
+        child.stderr.write("Error: Refusing to uninstall dep-blocked\n")
+        child.stdout.end()
+        child.stderr.end()
+        child.emit("close", 1)
+        return
+      }
+      if (args[0] === "install" && args.includes("--formula")) {
+        for (const p of args.slice(2)) installedFormulae.add(p)
+      }
+      if (args[0] === "uninstall" && args.includes("--formula")) {
+        for (const p of args.slice(2)) installedFormulae.delete(p)
+      }
+      child.stdout.write(`ok: brew ${args.join(" ")}\n`)
+      child.stdout.end()
+      child.stderr.end()
+      child.emit("close", 0)
+    })
+    return child
+  }
+
+  const opts = {
+    manifest: {
+      formulae: ["git", "fd"],
+      casks: ["raycast"],
+      deleted: {
+        formulae: {
+          "dep-blocked": "2026-12-23T00:00:00.000Z",
+          "old-tool": "2026-12-23T00:00:00.000Z",
+        },
+      },
+    },
+  }
+
+  try {
+    const { handler, runAutoInstallCheck, jobManager } = createBrewServer({
+      getInventoryFn: async () => ({
+        env: { platform: "darwin", arch: "arm64", hostname: "Test-Mac", installed: true, version: "7.0.0", prefix: "/opt/homebrew" },
+        npm: { installed: false, version: "", packages: [] },
+        taps: [],
+        formulae: [...installedFormulae].sort().map((name) => ({
+          name, shortName: name, tap: "homebrew/core", desc: "", version: "1.0.0", latestVersion: "1.0.0", outdated: false, installedOnRequest: true, isLeaf: true, kind: "formula",
+        })),
+        casks: [...installedCasks].sort().map((name) => ({
+          name, shortName: name, displayName: name, tap: "homebrew/cask", desc: "", version: "1.0.0", latestVersion: "1.0.0", outdated: false, kind: "cask",
+        })),
+        leaves: [...installedFormulae].sort(),
+        summary: { taps: 0, formulae: installedFormulae.size, leaves: installedFormulae.size, casks: installedCasks.size, npm: 0, outdated: 0 },
+      }),
+      getInitialOptions: () => opts,
+      jobs: null,
+      statePath,
+      prefsPath,
+    })
+    // Inject fake spawnFn into the server's internal jobManager so onComplete (syncLastSeen) still fires
+    jobManager.spawnFn = spawnFn
+
+    const res = await runAutoInstallCheck(opts)
+    assert.equal(res.triggered, true)
+    const streamRes = await invoke(handler, { method: "GET", url: `/api/jobs/${res.job.id}/stream` })
+    assert.match(streamRes.text, /event: done/)
+
+    // Even though dep-blocked failed to uninstall, fd was installed AND old-tool was uninstalled!
+    assert.equal(installedFormulae.has("fd"), true)
+    assert.equal(installedFormulae.has("old-tool"), false)
+    assert.equal(installedFormulae.has("dep-blocked"), true)
+    assert.ok(calls.some((a) => a.join(" ") === "uninstall --formula old-tool"))
+
+    // Wait briefly for async onComplete -> syncLastSeen() to flush
+    await new Promise((r) => setTimeout(r, 50))
+    const seen = await loadLastSeen(statePath)
+    // Auto-installed `fd` MUST now be recorded in lastSeen so a later terminal uninstall is detected as removedLocally!
+    assert.ok(seen.formulae.includes("fd"))
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true })
+  }
 })

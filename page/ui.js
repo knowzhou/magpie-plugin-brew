@@ -95,6 +95,31 @@
     return opts
   }
 
+  // Only persist synced fields (`manifest`, `ignore`) to Magpie Sync; never overwrite
+  // synced `settings`/`schedule` with this Mac's local preferences (Invariant #11).
+  async function writeSyncedOptions({ manifest, ignore } = {}) {
+    const raw = await readOptions()
+    const next = { ...(raw && typeof raw === "object" ? raw : {}) }
+    if (manifest !== undefined) next.manifest = manifest
+    if (ignore !== undefined) next.ignore = ignore
+    await writeOptions(next)
+    return next
+  }
+
+  function shortName(name) {
+    const str = String(name || "")
+    const idx = str.lastIndexOf("/")
+    return idx >= 0 ? str.slice(idx + 1) : str
+  }
+
+  function matchesPkg(kind, a, b) {
+    if (a === b) return true
+    if (kind === "formula" || kind === "cask") {
+      return shortName(a) === shortName(b)
+    }
+    return false
+  }
+
   async function copyText(text) {
     const str = String(text || "")
     if (!str) return false
@@ -204,7 +229,11 @@
       tileTaps: "Taps / npm",
       tileSync: "Sync Status",
       inSync: "In Sync",
-      needsSync: (m, e) => `${m} missing · ${e} local-only`,
+      needsSync: (m, e, r = 0) => [
+        m > 0 ? `${m} missing` : "",
+        e > 0 ? `${e} local-only` : "",
+        r > 0 ? `${r} removed` : "",
+      ].filter(Boolean).join(" · ") || "0 pending",
       leavesSub: (l, t) => `${l} leaves / ${t} total`,
       tapsNpmSub: (t, n) => `${t} taps · ${n} npm -g`,
       outdatedSub: (n) => n > 0 ? `${n} outdated` : "All up to date",
@@ -344,7 +373,11 @@
       tileTaps: "Taps / npm",
       tileSync: "同步状态",
       inSync: "已同步",
-      needsSync: (m, e) => `缺失 ${m} · 仅本机 ${e}`,
+      needsSync: (m, e, r = 0) => [
+        m > 0 ? `缺失 ${m}` : "",
+        e > 0 ? `仅本机 ${e}` : "",
+        r > 0 ? `待移除 ${r}` : "",
+      ].filter(Boolean).join(" · ") || "待处理",
       leavesSub: (l, t) => `顶层 ${l} / 共 ${t}`,
       tapsNpmSub: (t, n) => `${t} taps · ${n} 个 npm 全局包`,
       outdatedSub: (n) => n > 0 ? `${n} 个可更新` : "均为最新",
@@ -484,7 +517,11 @@
       tileTaps: "Taps / npm",
       tileSync: "同步狀態",
       inSync: "已同步",
-      needsSync: (m, e) => `缺少 ${m} · 僅本機 ${e}`,
+      needsSync: (m, e, r = 0) => [
+        m > 0 ? `缺少 ${m}` : "",
+        e > 0 ? `僅本機 ${e}` : "",
+        r > 0 ? `待移除 ${r}` : "",
+      ].filter(Boolean).join(" · ") || "待處理",
       leavesSub: (l, t) => `頂層 ${l} / 共 ${t}`,
       tapsNpmSub: (t, n) => `${t} taps · ${n} 個 npm 全域套件`,
       outdatedSub: (n) => n > 0 ? `${n} 個可更新` : "皆為最新",
@@ -624,7 +661,11 @@
       tileTaps: "Taps / npm",
       tileSync: "同期状態",
       inSync: "同期済み",
-      needsSync: (m, e) => `未導入 ${m} · ローカルのみ ${e}`,
+      needsSync: (m, e, r = 0) => [
+        m > 0 ? `未導入 ${m}` : "",
+        e > 0 ? `ローカルのみ ${e}` : "",
+        r > 0 ? `削除待ち ${r}` : "",
+      ].filter(Boolean).join(" · ") || "保留中",
       leavesSub: (l, t) => `Leaves ${l} / 合計 ${t}`,
       tapsNpmSub: (t, n) => `${t} taps · ${n} npm -g`,
       outdatedSub: (n) => n > 0 ? `${n} 件の更新あり` : "すべて最新",
@@ -822,15 +863,17 @@
     upBtn.hidden = outdated === 0
     if (outdated > 0) upBtn.textContent = t.upgradeAll(outdated)
 
-    const diffSum = state.diff?.summary || { missingCount: 0, extraCount: 0, syncedCount: 0, inSync: true }
+    const diffSum = state.diff?.summary || { missingCount: 0, extraCount: 0, removedCount: 0, removedRemotelyCount: 0, syncedCount: 0, inSync: true }
+    const removedTotal = (diffSum.removedCount || 0) + (diffSum.removedRemotelyCount || 0)
+    const pendingTotal = (diffSum.missingCount || 0) + (diffSum.extraCount || 0) + removedTotal
     const tiles = [
       { k: t.tileFormulae, v: String(inv.summary?.leaves ?? 0), s: t.leavesSub(inv.summary?.leaves ?? 0, inv.summary?.formulae ?? 0) },
       { k: t.tileCasks, v: String(inv.summary?.casks ?? 0), s: t.outdatedSub(inv.casks?.filter((c) => c.outdated).length || 0) },
       { k: t.tileTaps, v: String((inv.summary?.taps ?? 0) + (inv.summary?.npm ?? 0)), s: t.tapsNpmSub(inv.summary?.taps ?? 0, inv.summary?.npm ?? 0) },
       {
         k: t.tileSync,
-        v: diffSum.inSync ? t.inSync : `${diffSum.missingCount + diffSum.extraCount}`,
-        s: diffSum.inSync ? `${diffSum.syncedCount} ${t.syncedBadge}` : t.needsSync(diffSum.missingCount, diffSum.extraCount),
+        v: diffSum.inSync ? t.inSync : `${pendingTotal}`,
+        s: diffSum.inSync ? `${diffSum.syncedCount} ${t.syncedBadge}` : t.needsSync(diffSum.missingCount, diffSum.extraCount, removedTotal),
         cls: diffSum.inSync ? "ok" : "warn",
       },
     ]
@@ -1061,18 +1104,19 @@
     const diff = state.diff
     if (!inv || !opts) return
 
-    const manifestSets = {
-      tap: new Set(opts.manifest.taps),
-      formula: new Set(opts.manifest.formulae),
-      cask: new Set(opts.manifest.casks),
-      npm: new Set(opts.manifest.npm || []),
+    const manifestLists = {
+      tap: opts.manifest.taps || [],
+      formula: opts.manifest.formulae || [],
+      cask: opts.manifest.casks || [],
+      npm: opts.manifest.npm || [],
     }
-    const ignoreSets = {
-      tap: new Set(opts.ignore.taps),
-      formula: new Set(opts.ignore.formulae),
-      cask: new Set(opts.ignore.casks),
-      npm: new Set(opts.ignore.npm || []),
+    const ignoreLists = {
+      tap: opts.ignore.taps || [],
+      formula: opts.ignore.formulae || [],
+      cask: opts.ignore.casks || [],
+      npm: opts.ignore.npm || [],
     }
+    const inList = (lists, kind, name) => (lists[kind] || []).some((x) => matchesPkg(kind, x, name))
     const syncedSets = {
       tap: new Set(diff?.taps?.synced || []),
       formula: new Set(diff?.formulae?.synced || []),
@@ -1194,8 +1238,8 @@
         ver.textContent = r.outdated && r.latest ? `${r.version} → ${r.latest}` : r.version
         top.append(ver)
       }
-      const isIgnored = r.ignored || ignoreSets[r.kind]?.has(r.name)
-      const inManifest = manifestSets[r.kind]?.has(r.name)
+      const isIgnored = r.ignored || inList(ignoreLists, r.kind, r.name)
+      const inManifest = inList(manifestLists, r.kind, r.name)
       if (r.missing) {
         const badge = document.createElement("span")
         badge.className = "pill err"
@@ -1616,11 +1660,10 @@
         method: "POST",
         body: { options: opts, mode: "sync" },
       })
-      const nextOpts = { ...opts, manifest }
-      await writeOptions(nextOpts)
+      const saved = await writeSyncedOptions({ manifest })
       const data = await api("./api/diff", {
         method: "POST",
-        body: { options: nextOpts, refresh: false },
+        body: { options: saved, refresh: false },
       })
       state.inventory = data.inventory
       state.diff = data.diff
@@ -1672,9 +1715,8 @@
     }
   }
 
-  async function saveOptions(nextOpts) {
-    state.options = nextOpts
-    await writeOptions(nextOpts)
+  async function saveSyncedOptions({ manifest, ignore }) {
+    await writeSyncedOptions({ manifest, ignore })
     showToast(L().savedToast)
     await loadAll({ refresh: false })
   }
@@ -1688,51 +1730,54 @@
 
   async function mutateManifest(kind, name, add) {
     const key = keyForKind(kind)
-    const next = structuredClone(state.options)
-    const set = new Set(next.manifest[key])
+    const nextManifest = structuredClone(state.options.manifest)
+    const nextIgnore = structuredClone(state.options.ignore)
     const now = new Date().toISOString()
-    if (!next.manifest.deleted || typeof next.manifest.deleted !== "object") {
-      next.manifest.deleted = { taps: {}, formulae: {}, casks: {}, npm: {} }
+    if (!nextManifest.deleted || typeof nextManifest.deleted !== "object") {
+      nextManifest.deleted = { taps: {}, formulae: {}, casks: {}, npm: {} }
     }
-    if (!next.manifest.deleted[key] || typeof next.manifest.deleted[key] !== "object") {
-      next.manifest.deleted[key] = {}
+    if (!nextManifest.deleted[key] || typeof nextManifest.deleted[key] !== "object") {
+      nextManifest.deleted[key] = {}
     }
+    const existingList = (nextManifest[key] || []).filter((x) => !matchesPkg(kind, x, name))
     if (add) {
-      set.add(name)
-      delete next.manifest.deleted[key][name]
+      existingList.push(name)
+      for (const k of Object.keys(nextManifest.deleted[key])) {
+        if (matchesPkg(kind, k, name)) delete nextManifest.deleted[key][k]
+      }
+      // If user explicitly adds to manifest, remove from ignore list
+      nextIgnore[key] = (nextIgnore[key] || []).filter((x) => !matchesPkg(kind, x, name))
     } else {
-      set.delete(name)
       const localInstalled = kind === "tap"
-        ? (state.inventory?.taps || []).includes(name)
+        ? (state.inventory?.taps || []).some((x) => matchesPkg(kind, x, name))
         : kind === "cask"
-          ? (state.inventory?.casks || []).some((c) => c.name === name)
+          ? (state.inventory?.casks || []).some((c) => matchesPkg(kind, c.name, name))
           : kind === "npm"
-            ? (state.inventory?.npm?.packages || []).some((p) => p.name === name)
-            : (state.inventory?.formulae || []).some((f) => f.name === name)
+            ? (state.inventory?.npm?.packages || []).some((p) => matchesPkg(kind, p.name, name))
+            : (state.inventory?.formulae || []).some((f) => matchesPkg(kind, f.name, name))
       // When autoPushNew is enabled and the package is installed locally, ignore it (keep local-only)
       // so auto-add does not immediately re-add it on the next refresh.
-      if (next.settings?.autoPushNew && localInstalled) {
-        const ig = new Set(next.ignore[key])
-        ig.add(name)
-        next.ignore[key] = [...ig].sort((a, b) => a.localeCompare(b))
+      if (state.options?.settings?.autoPushNew && localInstalled) {
+        const ig = (nextIgnore[key] || []).filter((x) => !matchesPkg(kind, x, name))
+        ig.push(name)
+        nextIgnore[key] = ig.sort((a, b) => a.localeCompare(b))
       } else {
-        next.manifest.deleted[key][name] = now
+        nextManifest.deleted[key][name] = now
       }
     }
-    next.manifest[key] = [...set].sort((a, b) => a.localeCompare(b))
-    next.manifest.updatedAt = now
-    next.manifest.updatedBy = state.inventory?.env?.hostname || next.manifest.updatedBy
-    await saveOptions(next)
+    nextManifest[key] = existingList.sort((a, b) => a.localeCompare(b))
+    nextManifest.updatedAt = now
+    nextManifest.updatedBy = state.inventory?.env?.hostname || nextManifest.updatedBy
+    await saveSyncedOptions({ manifest: nextManifest, ignore: nextIgnore })
   }
 
   async function toggleIgnore(kind, name, add) {
     const key = keyForKind(kind)
-    const next = structuredClone(state.options)
-    const set = new Set(next.ignore[key])
-    if (add) set.add(name)
-    else set.delete(name)
-    next.ignore[key] = [...set].sort((a, b) => a.localeCompare(b))
-    await saveOptions(next)
+    const nextIgnore = structuredClone(state.options.ignore)
+    const filtered = (nextIgnore[key] || []).filter((x) => !matchesPkg(kind, x, name))
+    if (add) filtered.push(name)
+    nextIgnore[key] = filtered.sort((a, b) => a.localeCompare(b))
+    await saveSyncedOptions({ ignore: nextIgnore })
   }
 
   function openConfirm({ title, message, okText, extraLabel = "", extraChecked = false }) {
@@ -1780,7 +1825,7 @@
 
   async function confirmAndUninstall(kind, name) {
     const key = keyForKind(kind)
-    const inManifest = (state.options?.manifest?.[key] || []).includes(name)
+    const inManifest = (state.options?.manifest?.[key] || []).some((x) => matchesPkg(kind, x, name))
     const { confirmed, extraChecked } = await openConfirm({
       title: L().uninstall,
       message: L().confirmUninstall(name),
@@ -1789,25 +1834,28 @@
       extraChecked: inManifest,
     })
     if (!confirmed) return
+    const keepInManifest = inManifest && !extraChecked
     const onDone = (inManifest && extraChecked)
       ? async (job) => {
         if (job?.status !== "succeeded") return
-        const next = structuredClone(state.options)
+        const freshRaw = await readOptions()
+        const nextManifest = structuredClone(freshRaw?.manifest || state.options.manifest)
         const now = new Date().toISOString()
-        next.manifest[key] = (next.manifest[key] || []).filter((x) => x !== name)
-        if (!next.manifest.deleted || typeof next.manifest.deleted !== "object") {
-          next.manifest.deleted = { taps: {}, formulae: {}, casks: {}, npm: {} }
+        const matched = (nextManifest[key] || []).find((x) => matchesPkg(kind, x, name)) || name
+        nextManifest[key] = (nextManifest[key] || []).filter((x) => !matchesPkg(kind, x, name))
+        if (!nextManifest.deleted || typeof nextManifest.deleted !== "object") {
+          nextManifest.deleted = { taps: {}, formulae: {}, casks: {}, npm: {} }
         }
-        if (!next.manifest.deleted[key] || typeof next.manifest.deleted[key] !== "object") {
-          next.manifest.deleted[key] = {}
+        if (!nextManifest.deleted[key] || typeof nextManifest.deleted[key] !== "object") {
+          nextManifest.deleted[key] = {}
         }
-        next.manifest.deleted[key][name] = now
-        next.manifest.updatedAt = now
-        next.manifest.updatedBy = state.inventory?.env?.hostname || next.manifest.updatedBy
-        await writeOptions(next)
+        nextManifest.deleted[key][matched] = now
+        nextManifest.updatedAt = now
+        nextManifest.updatedBy = state.inventory?.env?.hostname || nextManifest.updatedBy
+        await writeSyncedOptions({ manifest: nextManifest })
       }
       : null
-    await runJob("./api/uninstall", { packages: [name], kind }, onDone)
+    await runJob("./api/uninstall", { packages: [name], kind }, onDone, { autoPush: !keepInManifest })
   }
 
   // --- Job runner + SSE streaming ---
@@ -1832,23 +1880,23 @@
     setBusy(running)
   }
 
-  async function runJob(endpoint, payload, onDone = null) {
+  async function runJob(endpoint, payload, onDone = null, { autoPush = true } = {}) {
     showError("")
     try {
       const path = endpoint.startsWith("./") ? endpoint : `.${endpoint}`
       const { job } = await api(path, { method: "POST", body: payload })
-      watchJob(job, onDone)
+      watchJob(job, onDone, { autoPush })
     } catch (err) {
       showError(String(err?.message || err))
     }
   }
 
-  async function finishJob(jobData, onDone) {
+  async function finishJob(jobData, onDone, { autoPush = true } = {}) {
     setBusy(false)
     if (onDone) {
       try { await onDone(jobData) } catch {}
     }
-    await loadAll({ refresh: true })
+    await loadAll({ refresh: true, autoPush })
     if (jobData?.status === "succeeded") {
       clearTimeout(state.jobCloseTimer)
       state.jobCloseTimer = setTimeout(() => {
@@ -1858,7 +1906,7 @@
     }
   }
 
-  function watchJob(job, onDone = null) {
+  function watchJob(job, onDone = null, { autoPush = true } = {}) {
     clearTimeout(state.jobCloseTimer)
     state.jobCloseTimer = null
     if (state.eventSource) {
@@ -1894,7 +1942,7 @@
       updateJobHeader(data)
       es.close()
       state.eventSource = null
-      finishJob(data, onDone)
+      finishJob(data, onDone, { autoPush })
     })
     es.onerror = async () => {
       es.close()
@@ -1911,13 +1959,13 @@
           for (const entry of cur.logs || []) appendLogLine(entry)
           if (cur.status === "succeeded" || cur.status === "failed" || cur.status === "cancelled") {
             finished = true
-            await finishJob(cur, onDone)
+            await finishJob(cur, onDone, { autoPush })
             return
           }
         }
       } catch {}
       finished = true
-      await finishJob(null, null)
+      await finishJob(null, null, { autoPush })
     }
   }
 
@@ -2010,7 +2058,7 @@
         method: "POST",
         body: { options: state.options, mode: "merge" },
       })
-      await saveOptions({ ...state.options, manifest })
+      await saveSyncedOptions({ manifest })
     } catch (err) {
       showError(String(err?.message || err))
     }
@@ -2028,7 +2076,7 @@
         method: "POST",
         body: { options: state.options, mode: "replace" },
       })
-      await saveOptions({ ...state.options, manifest })
+      await saveSyncedOptions({ manifest })
     } catch (err) {
       showError(String(err?.message || err))
     }

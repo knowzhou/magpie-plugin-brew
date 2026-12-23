@@ -292,3 +292,53 @@ test("ignored packages are never marked removedRemotely even when tombstoned", (
   assert.deepEqual(diff.formulae.ignored, ["ripgrep"])
   assert.equal(diff.summary.inSync, true)
 })
+
+test("tap-qualified and bare formula/cask names deduplicate cleanly without duplicates", () => {
+  // normalizeManifest heals pre-existing duplicates, preferring tap-qualified
+  const normalized = normalizeOptions({
+    manifest: {
+      formulae: ["opencode", "anomalyco/tap/opencode", "git"],
+      casks: ["foo", "custom/tap/foo"],
+    },
+  })
+  assert.deepEqual(normalized.manifest.formulae, ["anomalyco/tap/opencode", "git"])
+  assert.deepEqual(normalized.manifest.casks, ["custom/tap/foo"])
+
+  // buildManifest merge upgrades bare name in manifest to tap-qualified without duplicating
+  const current = normalizeOptions({
+    manifest: { formulae: ["git", "opencode"], casks: ["raycast"] },
+  })
+  const merged = buildManifest(
+    { taps: ["anomalyco/tap"], formulae: ["git", "anomalyco/tap/opencode", "jq"], casks: ["raycast"] },
+    current,
+    { mode: "merge", host: "Mac-A", now: "2026-12-23T00:00:00Z" }
+  )
+  assert.deepEqual(merged.formulae, ["anomalyco/tap/opencode", "git", "jq"])
+})
+
+test("buildManifest merge excludes removedRemotely so manual merge never resurrects tombstones", () => {
+  const opts = normalizeOptions({
+    manifest: {
+      formulae: ["git"],
+      deleted: { formulae: { ripgrep: "2026-12-23T00:00:00.000Z" } },
+    },
+  })
+  const local = { taps: [], formulae: ["git", "ripgrep", "fd"], allFormulae: ["git", "ripgrep", "fd"], casks: [], npm: [] }
+  const lastSeen = { updatedAt: "2026-12-22T00:00:00.000Z", taps: [], formulae: ["git", "ripgrep"], casks: [], npm: [] }
+  const diff = computeDiff(local, opts, lastSeen)
+  assert.deepEqual(diff.formulae.removedRemotely, ["ripgrep"])
+  assert.deepEqual(diff.formulae.extra, ["fd"])
+
+  const merged = buildManifest(local, opts, {
+    mode: "merge",
+    host: "Mac-B",
+    removedRemotely: {
+      taps: diff.taps.removedRemotely,
+      formulae: diff.formulae.removedRemotely,
+      casks: diff.casks.removedRemotely,
+      npm: diff.npm.removedRemotely,
+    },
+  })
+  assert.deepEqual(merged.formulae, ["fd", "git"])
+  assert.ok(merged.deleted.formulae.ripgrep)
+})

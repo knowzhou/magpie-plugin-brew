@@ -105,7 +105,11 @@
       upgrade: (n) => `Upgrade (${n})`,
       cancel: "Cancel",
       inSync: "In Sync",
-      needsSync: (m, e) => `${m} missing · ${e} local-only`,
+      needsSync: (m, e, r = 0) => [
+        m > 0 ? `${m} missing` : "",
+        e > 0 ? `${e} local-only` : "",
+        r > 0 ? `${r} removed` : "",
+      ].filter(Boolean).join(" · ") || "0 pending",
       formulae: "Formulae",
       casks: "Casks",
       taps: "Taps",
@@ -126,7 +130,11 @@
       upgrade: (n) => `更新 (${n})`,
       cancel: "取消",
       inSync: "已同步",
-      needsSync: (m, e) => `缺失 ${m} · 仅本机 ${e}`,
+      needsSync: (m, e, r = 0) => [
+        m > 0 ? `缺失 ${m}` : "",
+        e > 0 ? `仅本机 ${e}` : "",
+        r > 0 ? `待移除 ${r}` : "",
+      ].filter(Boolean).join(" · ") || "待处理",
       formulae: "Formulae",
       casks: "Casks",
       taps: "Taps",
@@ -147,7 +155,11 @@
       upgrade: (n) => `更新 (${n})`,
       cancel: "取消",
       inSync: "已同步",
-      needsSync: (m, e) => `缺少 ${m} · 僅本機 ${e}`,
+      needsSync: (m, e, r = 0) => [
+        m > 0 ? `缺少 ${m}` : "",
+        e > 0 ? `僅本機 ${e}` : "",
+        r > 0 ? `待移除 ${r}` : "",
+      ].filter(Boolean).join(" · ") || "待處理",
       formulae: "Formulae",
       casks: "Casks",
       taps: "Taps",
@@ -168,7 +180,11 @@
       upgrade: (n) => `更新 (${n})`,
       cancel: "キャンセル",
       inSync: "同期済み",
-      needsSync: (m, e) => `未導入 ${m} · ローカルのみ ${e}`,
+      needsSync: (m, e, r = 0) => [
+        m > 0 ? `未導入 ${m}` : "",
+        e > 0 ? `ローカルのみ ${e}` : "",
+        r > 0 ? `削除待ち ${r}` : "",
+      ].filter(Boolean).join(" · ") || "保留中",
       formulae: "Formulae",
       casks: "Casks",
       taps: "Taps",
@@ -231,11 +247,12 @@
 
     const badge = $("pSyncBadge")
     const s = diff.summary
+    const removedTotal = (s.removedCount || 0) + (s.removedRemotelyCount || 0)
     badge.className = "pill " + (s.inSync ? "ok" : "warn")
-    badge.textContent = s.inSync ? t.inSync : t.needsSync(s.missingCount, s.extraCount)
+    badge.textContent = s.inSync ? t.inSync : t.needsSync(s.missingCount, s.extraCount, removedTotal)
 
     const pullBtn = $("pPull")
-    pullBtn.hidden = !env.installed || s.missingCount === 0
+    pullBtn.hidden = (!env.installed && !inv.npm?.installed) || s.missingCount === 0
     if (!pullBtn.hidden) pullBtn.textContent = t.pull(s.missingCount)
 
     const pushBtn = $("pPush")
@@ -243,7 +260,7 @@
       + (state.options?.manifest?.formulae?.length || 0)
       + (state.options?.manifest?.casks?.length || 0)
       + (state.options?.manifest?.npm?.length || 0) === 0
-    pushBtn.hidden = (!env.installed && !inv.npm?.installed) || (!manifestEmpty && s.extraCount === 0)
+    pushBtn.hidden = (!env.installed && !inv.npm?.installed) || (!manifestEmpty && s.extraCount === 0 && (s.removedCount || 0) === 0)
     if (!pushBtn.hidden) pushBtn.textContent = t.push
 
     const upBtn = $("pUpgrade")
@@ -268,6 +285,14 @@
     postSize()
   }
 
+  async function writeSyncedManifest(manifest) {
+    if (!bridgeConnected) return { ...state.options, manifest }
+    const raw = (await callParent("options.get").catch(() => ({}))) || {}
+    const next = { ...raw, manifest }
+    await callParent("options.set", { options: next })
+    return next
+  }
+
   async function maybeAutoPushNew() {
     const opts = state.options
     const diff = state.diff
@@ -289,8 +314,7 @@
         method: "POST",
         body: { options: opts, mode: "sync" },
       })
-      const next = { ...opts, manifest }
-      if (bridgeConnected) await callParent("options.set", { options: next })
+      const next = await writeSyncedManifest(manifest)
       const data = await api("./api/diff", { method: "POST", body: { options: next, refresh: false } })
       state.inventory = data.inventory
       state.diff = data.diff
@@ -407,10 +431,9 @@
     try {
       const { manifest } = await api("./api/manifest/build", {
         method: "POST",
-        body: { options: state.options, mode: "merge" },
+        body: { options: state.options, mode: "sync" },
       })
-      const next = { ...state.options, manifest }
-      if (bridgeConnected) await callParent("options.set", { options: next })
+      await writeSyncedManifest(manifest)
       showToast(L().saved)
       await load(false)
     } catch (err) {

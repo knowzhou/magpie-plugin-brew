@@ -17,7 +17,13 @@ import {
 } from "./lib/brew.mjs"
 import { assertValidNpmNames, runNpm, searchNpmPackages } from "./lib/npm.mjs"
 import { createBrewServer, startListeningInBackground } from "./lib/server.mjs"
-import { loadLocalPrefs, mergeLocalPrefs } from "./lib/state.mjs"
+import {
+  loadLastSeen,
+  loadLocalPrefs,
+  mergeLocalPrefs,
+  nextLastSeen,
+  saveLastSeen,
+} from "./lib/state.mjs"
 import {
   buildManifest,
   computeDiff,
@@ -56,7 +62,7 @@ function startPageService(opts) {
     ? opts.port
     : (Number.isInteger(envPort) && envPort > 0 ? envPort : DEFAULT_PORT)
 
-  const { server, scheduler, invalidateCache, runAutoInstallCheck, broadcastEvent } = createBrewServer({
+  const { server, scheduler, invalidateCache, syncLastSeen, runAutoInstallCheck, broadcastEvent } = createBrewServer({
     getInitialOptions: () => opts,
   })
   stopActiveServer = startListeningInBackground(server, port)
@@ -69,6 +75,7 @@ function startPageService(opts) {
       onChange: (info) => {
         invalidateCache()
         broadcastEvent("inventory-changed", info)
+        syncLastSeen().catch(() => {})
       },
     })
     activeWatcher.start()
@@ -104,7 +111,7 @@ function startPageService(opts) {
   process.once("SIGTERM", shutdown)
   process.once("SIGINT", shutdown)
   process.once("beforeExit", shutdown)
-  return scheduler
+  return { scheduler, invalidateCache, syncLastSeen }
 }
 
 export const BrewSync = async (_input, rawOptions) => {
@@ -112,9 +119,29 @@ export const BrewSync = async (_input, rawOptions) => {
   if (process.platform === "win32") {
     return {}
   }
+  const baseOpts = normalizeOptions(rawOptions)
   const localPrefs = await loadLocalPrefs().catch(() => null)
-  const opts = mergeLocalPrefs(normalizeOptions(rawOptions), localPrefs)
-  const scheduler = startPageService(opts)
+  const opts = mergeLocalPrefs(baseOpts, localPrefs)
+  const { scheduler, invalidateCache, syncLastSeen } = startPageService(opts)
+
+  async function currentOptions() {
+    const freshPrefs = await loadLocalPrefs().catch(() => null)
+    return mergeLocalPrefs(baseOpts, freshPrefs)
+  }
+
+  async function computeMcpDiff(inv, curOpts) {
+    const localLists = inventoryToSyncLists(inv, { leavesOnly: curOpts.settings.leavesOnly })
+    const prevSeen = await loadLastSeen().catch(() => null)
+    const diffOpts = inv?.npm?.listFailed
+      ? { ...curOpts, settings: { ...curOpts.settings, includeNpm: false } }
+      : curOpts
+    const diff = computeDiff(localLists, diffOpts, prevSeen)
+    const effectiveLocal = inv?.npm?.listFailed
+      ? { ...localLists, npm: prevSeen?.npm || [] }
+      : localLists
+    await saveLastSeen(nextLastSeen(prevSeen, effectiveLocal, curOpts.manifest)).catch(() => {})
+    return { localLists, diff }
+  }
 
   return {
     tool: {
@@ -126,19 +153,19 @@ export const BrewSync = async (_input, rawOptions) => {
           properties: {},
         },
         async execute() {
+          const curOpts = await currentOptions()
           const inv = await getLocalInventory()
-          const localLists = inventoryToSyncLists(inv, { leavesOnly: opts.settings.leavesOnly })
-          const diff = computeDiff(localLists, opts)
+          const { diff } = await computeMcpDiff(inv, curOpts)
           return {
             env: inv.env,
             localSummary: inv.summary,
             manifest: {
-              updatedAt: opts.manifest.updatedAt,
-              updatedBy: opts.manifest.updatedBy,
-              taps: opts.manifest.taps.length,
-              formulae: opts.manifest.formulae.length,
-              casks: opts.manifest.casks.length,
-              npm: opts.manifest.npm.length,
+              updatedAt: curOpts.manifest.updatedAt,
+              updatedBy: curOpts.manifest.updatedBy,
+              taps: curOpts.manifest.taps.length,
+              formulae: curOpts.manifest.formulae.length,
+              casks: curOpts.manifest.casks.length,
+              npm: curOpts.manifest.npm.length,
             },
             sync: diff.summary,
             schedule: scheduler.status(),
@@ -248,14 +275,15 @@ export const BrewSync = async (_input, rawOptions) => {
           properties: {},
         },
         async execute() {
+          const curOpts = await currentOptions()
           const inv = await getLocalInventory()
-          if (!inv.env.installed) return { installed: false, error: "Homebrew is not installed" }
-          const localLists = inventoryToSyncLists(inv, { leavesOnly: opts.settings.leavesOnly })
+          if (!inv.env.installed && !inv.npm?.installed) return { installed: false, error: "Homebrew is not installed" }
+          const { diff } = await computeMcpDiff(inv, curOpts)
           return {
             hostname: inv.env.hostname,
-            manifestUpdatedAt: opts.manifest.updatedAt,
-            manifestUpdatedBy: opts.manifest.updatedBy,
-            diff: computeDiff(localLists, opts),
+            manifestUpdatedAt: curOpts.manifest.updatedAt,
+            manifestUpdatedBy: curOpts.manifest.updatedBy,
+            diff,
           }
         },
       },
@@ -282,6 +310,8 @@ export const BrewSync = async (_input, rawOptions) => {
           if (args.kind === "npm") {
             const names = assertValidNpmNames(args.packages)
             const r = await runNpm(["install", "-g", ...names], { timeout: 300_000 })
+            invalidateCache()
+            syncLastSeen().catch(() => {})
             return { ok: true, kind: "npm", installed: names, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
           }
           const kind = args.kind === "cask" ? "cask" : args.kind === "tap" ? "tap" : "formula"
@@ -292,10 +322,14 @@ export const BrewSync = async (_input, rawOptions) => {
               const r = await runBrew(["tap", t], { timeout: 180_000 })
               outputs.push({ tap: t, stdout: r.stdout.trim(), stderr: r.stderr.trim() })
             }
+            invalidateCache()
+            syncLastSeen().catch(() => {})
             return { ok: true, kind, installed: names, outputs }
           }
           const flag = kind === "cask" ? "--cask" : "--formula"
           const r = await runBrew(["install", flag, ...names], { timeout: 540_000 })
+          invalidateCache()
+          syncLastSeen().catch(() => {})
           return { ok: true, kind, installed: names, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
         },
       },
@@ -322,6 +356,7 @@ export const BrewSync = async (_input, rawOptions) => {
           if (args.kind === "npm") {
             const names = assertValidNpmNames(args.packages)
             const r = await runNpm(["uninstall", "-g", ...names], { timeout: 180_000 })
+            invalidateCache()
             return { ok: true, kind: "npm", removed: names, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
           }
           const kind = args.kind === "cask" ? "cask" : args.kind === "tap" ? "tap" : "formula"
@@ -332,10 +367,12 @@ export const BrewSync = async (_input, rawOptions) => {
               const r = await runBrew(["untap", t], { timeout: 120_000 })
               outputs.push({ tap: t, stdout: r.stdout.trim(), stderr: r.stderr.trim() })
             }
+            invalidateCache()
             return { ok: true, kind, removed: names, outputs }
           }
           const flag = kind === "cask" ? "--cask" : "--formula"
           const r = await runBrew(["uninstall", flag, ...names], { timeout: 300_000 })
+          invalidateCache()
           return { ok: true, kind, removed: names, stdout: r.stdout.trim(), stderr: r.stderr.trim() }
         },
       },
@@ -403,22 +440,22 @@ export const BrewSync = async (_input, rawOptions) => {
           required: ["action"],
         },
         async execute(args = {}) {
+          const curOpts = await currentOptions()
           const inv = await getLocalInventory()
-          const localLists = inventoryToSyncLists(inv, { leavesOnly: opts.settings.leavesOnly })
+          const { localLists, diff } = await computeMcpDiff(inv, curOpts)
 
           if (args.action === "brewfile") {
             const manifest = args.source === "local"
-              ? buildManifest(localLists, opts, { mode: "replace", host: inv.env.hostname })
-              : opts.manifest
+              ? buildManifest(localLists, curOpts, { mode: "replace", host: inv.env.hostname })
+              : curOpts.manifest
             return { source: args.source === "local" ? "local" : "manifest", brewfile: formatBrewfile(manifest) }
           }
 
-          const diff = computeDiff(localLists, opts)
           const plan = {
             taps: inv.env.installed ? diff.taps.missing : [],
             formulae: inv.env.installed ? diff.formulae.missing : [],
             casks: inv.env.installed ? diff.casks.missing : [],
-            npm: inv.npm?.installed ? diff.npm.missing : [],
+            npm: inv.npm?.installed && !inv.npm?.listFailed ? diff.npm.missing : [],
           }
           if (args.dryRun || (plan.taps.length + plan.formulae.length + plan.casks.length + plan.npm.length === 0)) {
             return { ok: true, dryRun: Boolean(args.dryRun), plan, installed: { taps: [], formulae: [], casks: [], npm: [] } }
@@ -441,6 +478,8 @@ export const BrewSync = async (_input, rawOptions) => {
             const r = await runNpm(["install", "-g", ...plan.npm], { timeout: 300_000 })
             outputs.push({ step: "install npm", stdout: r.stdout.trim(), stderr: r.stderr.trim() })
           }
+          invalidateCache()
+          syncLastSeen().catch(() => {})
           return { ok: true, installed: plan, outputs }
         },
       },
